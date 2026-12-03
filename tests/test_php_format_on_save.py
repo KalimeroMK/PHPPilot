@@ -84,6 +84,41 @@ class PhpFormatOnSaveTest(unittest.TestCase):
         self.assertFalse(applied)
         self.assertEqual(view.commands, [])
 
+    def test_disables_lsp_generic_format_on_save_for_php_views_when_project_formatter_exists(self):
+        fmt = load("php_formatter")
+        with open(os.path.join(self.root, "pint.json"), "w") as f:
+            f.write("{}\n")
+
+        class FakeSettings(dict):
+            def set(self, k, v):
+                self[k] = v
+
+        class FakeWindow:
+            def __init__(self, r):
+                self._r = r
+
+            def folders(self):
+                return [self._r]
+
+        class FakePhpView:
+            def __init__(self, r, fname):
+                self._w = FakeWindow(r)
+                self._f = fname
+                self._s = FakeSettings()
+
+            def window(self):
+                return self._w
+
+            def file_name(self):
+                return self._f
+
+            def settings(self):
+                return self._s
+
+        php_v = FakePhpView(self.root, os.path.join(self.root, "app", "Order.php"))
+        fmt.sync_lsp_format_override(php_v, enabled=True)
+        self.assertIs(php_v.settings().get("lsp_format_on_save"), False)
+
 
 if __name__ == "__main__":
     unittest.main()

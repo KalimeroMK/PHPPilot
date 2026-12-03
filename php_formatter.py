@@ -150,6 +150,25 @@ def _eligible_php_file(view):
     return file_path
 
 
+def sync_lsp_format_override(view, enabled=None):
+    """Disable generic LSP PSR-12 format_on_save on .php views handled by project Pint / PHP-CS-Fixer."""
+    if enabled is None:
+        enabled = bool(sublime.load_settings("ClaudeCode.sublime-settings").get("php_format_on_save", True))
+    if not enabled:
+        return False
+    file_path = _eligible_php_file(view)
+    if not file_path:
+        return False
+    root = _project_root_for_view(view)
+    if not root:
+        return False
+    tool_name, _argv, _docker = _detect_formatter_argv(root, "probe.php", _formatter_settings_dict())
+    if not tool_name:
+        return False
+    view.settings().set("lsp_format_on_save", False)
+    return True
+
+
 class ClaudeApplyFormattedPhpCommand(sublime_plugin.TextCommand):
     """Replace buffer text with formatted PHP while preserving cursor row/col and scroll viewport."""
 
@@ -206,6 +225,12 @@ class ClaudeFormatPhpFileCommand(sublime_plugin.TextCommand):
 
 class PhpFormatOnSaveListener(sublime_plugin.EventListener):
     """Run project Pint / PHP-CS-Fixer automatically on save, debouncing save_on_modified."""
+
+    def on_load_async(self, view):
+        sync_lsp_format_override(view)
+
+    def on_activated_async(self, view):
+        sync_lsp_format_override(view)
 
     def on_post_save_async(self, view):
         if not sublime.load_settings("ClaudeCode.sublime-settings").get("php_format_on_save", True):
