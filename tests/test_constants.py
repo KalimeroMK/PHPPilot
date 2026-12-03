@@ -28,7 +28,7 @@ class ConstantsTest(unittest.TestCase):
         self.assertEqual(DEFAULT_SESSION_NAME, "Claude")
 
     def test_plugin_name(self):
-        self.assertEqual(PLUGIN_NAME, "ClaudeCode")
+        self.assertEqual(PLUGIN_NAME, "PHPPilot")
 
     def test_user_settings_dir_is_path(self):
         self.assertTrue(str(USER_SETTINGS_DIR).endswith(".claude"))

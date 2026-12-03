@@ -1,18 +1,18 @@
 [
     {
-        "caption": "Ask Claude",
+        "caption": "PHPPilot: Ask AI",
         "command": "claude_code_query_selection"
     },
     {
-        "caption": "Claude: Inline Edit...",
+        "caption": "PHPPilot: Inline Edit...",
         "command": "claude_inline_edit"
     },
     {
-        "caption": "Claude: Open Link / Fold Tool",
+        "caption": "PHPPilot: Open Link / Fold Tool",
         "command": "claude_open_link"
     },
     {
-        "caption": "Claude Code",
+        "caption": "PHPPilot",
         "children": [
             {
                 "caption": "Smart Actions (Alt+Enter)",

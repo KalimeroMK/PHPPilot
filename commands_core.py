@@ -4,7 +4,7 @@ import sublime
 import sublime_plugin
 
 from . import backends
-from .constants import BACKEND_SETTING, OUTPUT_VIEW_SETTING
+from .constants import BACKEND_SETTING, OUTPUT_VIEW_SETTING, PACKAGE_NAME
 from .core import get_active_session, create_session
 from .prompt_builder import PromptBuilder
 from .session import Session
@@ -219,28 +219,26 @@ class ClaudeCodeStartCommand(sublime_plugin.WindowCommand):
 
 
 class ClaudeSettingsCommand(sublime_plugin.WindowCommand):
-    """Open the ClaudeCode settings file side by side with the defaults."""
+    """Open the PHPPilot settings file side by side with the defaults."""
     def run(self) -> None:
         self.window.run_command("edit_settings", {
-            "base_file": "${packages}/ClaudeCode/ClaudeCode.sublime-settings",
+            "base_file": "${{packages}}/{}/ClaudeCode.sublime-settings".format(PACKAGE_NAME),
             "default": (
                 "{\n"
                 '    // Which model a new session asks for. Most specific wins:\n'
                 '    //   default_models[backend]  >  default_model  >  built-in\n'
-                '    // Switch live instead with "Claude: Select Model".\n'
+                '    // Switch live instead with "PHPPilot: Select Model".\n'
                 '    "default_model": "opus",\n'
-                '    // "default_models": {"claude": "opus", "openai": "qwen2.5:7b"},\n'
+                '    // "default_models": {"claude": "opus", "kimi": "kimi-code/kimi-for-coding", "openai": "qwen2.5:7b"},\n'
                 "\n"
-                '    // Which backend a plain "Claude: New Session" starts.\n'
-                '    // claude | openai | deepseek | codex | copilot\n'
+                '    // Which backend a plain "PHPPilot: New Session" starts.\n'
+                '    // claude | kimi | gemini | openai | deepseek | codex | copilot\n'
                 '    "default_backend": "claude",\n'
                 "\n"
-                '    // Claude backend. Point base_url elsewhere for an\n'
-                '    // Anthropic-compatible provider such as Kimi:\n'
-                '    //   "anthropic_base_url": "https://api.kimi.com/coding/"\n'
+                '    // Claude backend:\n'
                 '    "anthropic_api_key": "",\n'
                 "\n"
-                '    // OpenAI backend. Point base_url at Ollama for local models:\n'
+                '    // OpenAI / Ollama backend:\n'
                 '    //   "openai_base_url": "http://localhost:11434"\n'
                 '    "openai_api_key": "",\n'
                 "\n"
@@ -249,6 +247,52 @@ class ClaudeSettingsCommand(sublime_plugin.WindowCommand):
                 "}\n"
             )
         })
+
+
+class ClaudeOutputSettingsCommand(sublime_plugin.WindowCommand):
+    """Open the PHPPilot output view settings side by side with defaults."""
+    def run(self) -> None:
+        self.window.run_command("edit_settings", {
+            "base_file": "${{packages}}/{}/ClaudeOutput.sublime-settings".format(PACKAGE_NAME),
+            "default": "// PHPPilot Output View Settings\n{\n}\n",
+        })
+
+
+class ClaudeKeyBindingsCommand(sublime_plugin.WindowCommand):
+    """Open the PHPPilot key bindings side by side with user bindings."""
+    def run(self) -> None:
+        self.window.run_command("edit_settings", {
+            "base_file": "${{packages}}/{}/Default.sublime-keymap".format(PACKAGE_NAME),
+            "default": "// PHPPilot Key Bindings\n[\n]\n",
+        })
+
+
+class ClaudeUpdatePluginCommand(sublime_plugin.WindowCommand):
+    """Update PHPPilot via git pull when installed from git / install.sh."""
+    def run(self) -> None:
+        import subprocess
+        import threading
+
+        pkg_root = os.path.dirname(os.path.abspath(__file__))
+        if not os.path.exists(os.path.join(pkg_root, ".git")):
+            sublime.status_message("PHPPilot is managed by Package Control — use Package Control: Upgrade Package")
+            return
+
+        sublime.status_message("PHPPilot: Checking for updates...")
+
+        def worker():
+            try:
+                proc = subprocess.run(
+                    ["git", "-C", pkg_root, "pull", "--ff-only"],
+                    capture_output=True, text=True, timeout=30,
+                )
+                msg = (proc.stdout or proc.stderr or "Done").strip().splitlines()[-1]
+                sublime.set_timeout(lambda: sublime.status_message("PHPPilot update: {}".format(msg)), 0)
+            except Exception as e:
+                err_msg = str(e)
+                sublime.set_timeout(lambda: sublime.status_message("PHPPilot update error: {}".format(err_msg)), 0)
+
+        threading.Thread(target=worker, daemon=True).start()
 
 
 class ClaudeCodeStartWithBackendCommand(sublime_plugin.WindowCommand):

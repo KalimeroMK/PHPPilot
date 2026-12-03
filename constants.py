@@ -20,7 +20,12 @@ def _ensure_runtime_dir() -> str:
 # ─── Application ──────────────────────────────────────────────────────────────
 APP_NAME = "Claude"
 DEFAULT_SESSION_NAME = "Claude"
-PLUGIN_NAME = "ClaudeCode"
+PLUGIN_NAME = "PHPPilot"
+PACKAGE_NAME = (
+    __package__.split(".", 1)[0]
+    if __package__
+    else os.path.basename(os.path.dirname(os.path.abspath(__file__)))
+)
 
 # ─── User Directories ─────────────────────────────────────────────────────────
 USER_SETTINGS_DIR = Path.home() / ".claude"

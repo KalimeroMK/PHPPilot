@@ -1,8 +1,8 @@
-# Claude Code for Sublime Text — Extended
+# PHPPilot for Sublime Text
 
-A Sublime Text plugin for [Kimi](https://kimi.ai/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), and [DeepSeek](https://api-docs.deepseek.com/) integration.
+A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE & multi-model AI assistant for Sublime Text 4 — powered by [Kimi](https://kimi.ai/), [Google Gemini](https://deepmind.google/technologies/gemini/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), [DeepSeek](https://api-docs.deepseek.com/), and `LSP-intelephense`.
 
-**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude)** — extended with additional UI features, monitoring tools, an MCP marketplace, bug fixes, and a comprehensive test suite.
+**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 885 unit tests.
 
 **Repository:** https://github.com/KalimeroMK/sublime-claude
 
@@ -59,37 +59,26 @@ A Sublime Text plugin for [Kimi](https://kimi.ai/), [Claude Code](https://claude
 
 ## Quick Start
 
-Get up and running in 3 minutes:
+Install in 10 seconds with a single command (auto-configures `PHPPilot`, `Package Control`, `LSP`, and `LSP-intelephense`):
 
 ```bash
-# 1. Clone into Sublime Text Packages
-# macOS:
-cd ~/Library/Application\ Support/Sublime\ Text/Packages
-git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
-
-# Linux:
-cd ~/.config/sublime-text/Packages
-git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
-
-# Windows:
-cd "%APPDATA%\Sublime Text\Packages"
-git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
+# macOS & Linux:
+curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash
 ```
 
-```json
-// 2. Add your API key (Preferences > Package Settings > Claude Code > Settings)
-{
-    "anthropic_api_key": "sk-ant-api03-...",
-    "anthropic_model": "claude-sonnet-4-6"
-}
+```powershell
+# Windows (PowerShell):
+irm https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.ps1 | iex
 ```
 
-```
-// 3. Open Command Palette (Cmd+Shift+P) → "Claude: New Session"
-// 4. Type your prompt and press Enter
-```
+Or via **Sublime Package Control**:
+- **Official Channel:** `Cmd+Shift+P` → `Package Control: Install Package` → **`PHPPilot`**
+- **Direct GitHub Repo (instant):** `Cmd+Shift+P` → `Package Control: Add Repository` → `https://github.com/KalimeroMK/sublime-claude` → `Package Control: Install Package`
 
-**That's it.** The plugin auto-detects your backend, starts the bridge, and opens the output view.
+Then open Sublime Text 4:
+1. Open your PHP / Laravel / Symfony / Yii folder (`PHPPilot` offers 1-click install if any LSP or Blade/Twig package is missing).
+2. Press `Cmd+Alt+C` (`Ctrl+Alt+C`) or `Cmd+Shift+P` → **`PHPPilot: New Session`**.
+3. Configure optional API keys / local Ollama URL via `Preferences > Package Settings > PHPPilot > Settings`.
 
 [↑ Back to Top](#table-of-contents)
 
@@ -120,7 +109,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 880 unit tests, mock Sublime API |
+| **Tests** | Minimal | 885 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -164,7 +153,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | Auto-detects opened folders/files and offers one-click install of `LSP`, `LSP-intelephense` (`composer.json`), `Laravel Blade` (`artisan`), `PHP-Twig` (`bin/console`), `LSP-typescript`, `LSP-pyright`, `LSP-gopls`, `LSP-rust-analyzer` (auto-bootstrapping Package Control on fresh Sublime installs) |
-| **Comprehensive Test Suite** | 880 unit tests covering all core utilities, running in ~2.6s with a mock Sublime API |
+| **Comprehensive Test Suite** | 885 unit tests covering all core utilities, running in ~2.6s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -241,36 +230,39 @@ npm install -g @openai/codex
 
 ## Installation
 
-1. Clone this repo into your Sublime Text `Packages` directory:
+### Option 1: One-Command Installer (macOS / Linux / Windows)
 
-   ```bash
-   # macOS
-   cd ~/Library/Application\ Support/Sublime\ Text/Packages
-   git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
+Installs `PHPPilot` into Sublime's `Packages/PHPPilot` folder, registers `LSP` + `LSP-intelephense` in Package Control, and verifies `php`, `node`, `python3`, and AI CLIs:
 
-   # Linux
-   cd ~/.config/sublime-text/Packages
-   git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
+```bash
+# macOS & Linux
+curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash
+```
 
-   # Windows
-   cd "%APPDATA%\Sublime Text\Packages"
-   git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
-   ```
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.ps1 | iex
+```
 
-   Or symlink an existing clone:
+Update anytime from inside Sublime via `Cmd+Shift+P` → **`PHPPilot: Update Plugin`** (or re-run the command above).
 
-   ```bash
-   # macOS
-   ln -s /path/to/sublime-claude ~/Library/Application\ Support/Sublime\ Text/Packages/ClaudeCode
+### Option 2: Sublime Package Control
 
-   # Linux
-   ln -s /path/to/sublime-claude ~/.config/sublime-text/Packages/ClaudeCode
+1. `Cmd+Shift+P` / `Ctrl+Shift+P` → **`Package Control: Install Package`** → **`PHPPilot`**
+   *(Before the official channel PR merges, run `Package Control: Add Repository` → `https://github.com/KalimeroMK/sublime-claude` first. See [`packaging/SUBMISSION.md`](packaging/SUBMISSION.md) for the channel entry.)*
 
-   # Windows
-   mklink /D "%APPDATA%\Sublime Text\Packages\ClaudeCode" C:\path\to\sublime-claude
-   ```
+### Option 3: Manual Git Clone / Symlink
 
-2. Configure your backend (see [Settings](#settings))
+```bash
+# macOS
+ln -s /path/to/sublime-claude ~/Library/Application\ Support/Sublime\ Text/Packages/PHPPilot
+
+# Linux
+ln -s /path/to/sublime-claude ~/.config/sublime-text/Packages/PHPPilot
+
+# Windows
+mklink /D "%APPDATA%\Sublime Text\Packages\PHPPilot" C:\path\to\sublime-claude
+```
 
 [↑ Back to Top](#table-of-contents)
 
@@ -1327,7 +1319,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**880 tests** covering all core utilities:
+**885 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)

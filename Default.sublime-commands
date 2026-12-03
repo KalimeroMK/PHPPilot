@@ -1,310 +1,314 @@
 [
     {
-        "caption": "Claude: Go to Definition (Laravel/Yii aware)",
+        "caption": "PHPPilot: Go to Definition (Laravel/Yii aware)",
         "command": "claude_goto_definition"
     },
     {
-        "caption": "Claude: Inline Edit...",
+        "caption": "PHPPilot: Inline Edit...",
         "command": "claude_inline_edit"
     },
     {
-        "caption": "Claude: Accept Inline Edit",
+        "caption": "PHPPilot: Accept Inline Edit",
         "command": "claude_inline_edit_accept"
     },
     {
-        "caption": "Claude: Reject Inline Edit",
+        "caption": "PHPPilot: Reject Inline Edit",
         "command": "claude_inline_edit_reject"
     },
     {
-        "caption": "Claude: Fix Error at Cursor",
+        "caption": "PHPPilot: Fix Error at Cursor",
         "command": "claude_fix_error_at_cursor"
     },
     {
-        "caption": "Claude: Smart Actions (Alt+Enter)",
+        "caption": "PHPPilot: Smart Actions (Alt+Enter)",
         "command": "claude_php_smart_actions"
     },
     {
-        "caption": "Claude: Format PHP File (Pint / PHP-CS-Fixer)",
+        "caption": "PHPPilot: Format PHP File (Pint / PHP-CS-Fixer)",
         "command": "claude_format_php_file"
     },
     {
-        "caption": "Claude: Jump Between Source and Test",
+        "caption": "PHPPilot: Jump Between Source and Test",
         "command": "claude_jump_source_test"
     },
     {
-        "caption": "Claude: Run PHP Test at Cursor",
+        "caption": "PHPPilot: Run PHP Test at Cursor",
         "command": "claude_run_php_test_at_cursor"
     },
     {
-        "caption": "Claude: Run PHP Test File",
+        "caption": "PHPPilot: Run PHP Test File",
         "command": "claude_run_php_test_file"
     },
     {
-        "caption": "Claude: Re-run Last PHP Test",
+        "caption": "PHPPilot: Re-run Last PHP Test",
         "command": "claude_rerun_last_php_test"
     },
     {
-        "caption": "Claude: Run PHP in App (Tinker / Console)",
+        "caption": "PHPPilot: Run PHP in App (Tinker / Console)",
         "command": "claude_run_php_in_app"
     },
     {
-        "caption": "Claude: Open PHP Scratchpad",
+        "caption": "PHPPilot: Open PHP Scratchpad",
         "command": "claude_open_php_scratchpad"
     },
     {
-        "caption": "Claude: Generate PHP Test",
+        "caption": "PHPPilot: Generate PHP Test",
         "command": "claude_generate_php_test"
     },
     {
-        "caption": "Claude: Query",
+        "caption": "PHPPilot: Query",
         "command": "claude_code_query"
     },
     {
-        "caption": "Claude: Query Selection",
+        "caption": "PHPPilot: Query Selection",
         "command": "claude_code_query_selection"
     },
     {
-        "caption": "Claude: Query File",
+        "caption": "PHPPilot: Query File",
         "command": "claude_code_query_file"
     },
     {
-        "caption": "Claude: Add Current File",
+        "caption": "PHPPilot: Add Current File",
         "command": "claude_code_add_file"
     },
     {
-        "caption": "Claude: Add Selection",
+        "caption": "PHPPilot: Add Selection",
         "command": "claude_code_add_selection"
     },
     {
-        "caption": "Claude: Add Open Files",
+        "caption": "PHPPilot: Add Open Files",
         "command": "claude_code_add_open_files"
     },
     {
-        "caption": "Claude: Add Current Folder",
+        "caption": "PHPPilot: Add Current Folder",
         "command": "claude_code_add_folder"
     },
     {
-        "caption": "Claude: Clear Context",
+        "caption": "PHPPilot: Clear Context",
         "command": "claude_code_clear_context"
     },
     {
-        "caption": "Claude: New Session",
+        "caption": "PHPPilot: New Session",
         "command": "claude_code_start"
     },
     {
-        "caption": "Claude: New Session with Backend...",
+        "caption": "PHPPilot: New Session with Backend...",
         "command": "claude_code_start_with_backend"
     },
     {
-        "caption": "Claude: Settings",
+        "caption": "PHPPilot: Settings",
         "command": "claude_settings"
     },
     {
-        "caption": "Claude: Switch Session...",
+        "caption": "PHPPilot: Switch Session...",
         "command": "claude_code_switch"
     },
     {
-        "caption": "Claude: Fork Session",
+        "caption": "PHPPilot: Fork Session",
         "command": "claude_code_fork"
     },
     {
-        "caption": "Claude: Fork Session...",
+        "caption": "PHPPilot: Fork Session...",
         "command": "claude_code_fork_from"
     },
     {
-        "caption": "Claude: Restart Session",
+        "caption": "PHPPilot: Restart Session",
         "command": "claude_code_restart"
     },
     {
-        "caption": "Claude: Resume Session...",
+        "caption": "PHPPilot: Resume Session...",
         "command": "claude_code_resume"
     },
     {
-        "caption": "Claude: Rename Session...",
+        "caption": "PHPPilot: Rename Session...",
         "command": "claude_code_rename"
     },
     {
-        "caption": "Claude: Tag Session...",
+        "caption": "PHPPilot: Tag Session...",
         "command": "claude_code_tag_session"
     },
     {
-        "caption": "Claude: Stop Session",
+        "caption": "PHPPilot: Stop Session",
         "command": "claude_code_stop"
     },
     {
-        "caption": "Claude: Toggle Output",
+        "caption": "PHPPilot: Toggle Output",
         "command": "claude_code_toggle"
     },
     {
-        "caption": "Claude: Clear Output",
+        "caption": "PHPPilot: Clear Output",
         "command": "claude_code_clear"
     },
     {
-        "caption": "Claude: Undo Message",
+        "caption": "PHPPilot: Undo Message",
         "command": "claude_undo_message"
     },
     {
-        "caption": "Claude: Undo Last Edit",
+        "caption": "PHPPilot: Undo Last Edit",
         "command": "claude_undo_edit"
     },
     {
-        "caption": "Claude: Clear Notifications",
+        "caption": "PHPPilot: Clear Notifications",
         "command": "claude_clear_notifications"
     },
     {
-        "caption": "Claude: Search Sessions",
+        "caption": "PHPPilot: Search Sessions",
         "command": "claude_search_sessions"
     },
     {
-        "caption": "Claude: Select Effort",
+        "caption": "PHPPilot: Select Effort",
         "command": "claude_select_effort"
     },
     {
-        "caption": "Claude: Select Model",
+        "caption": "PHPPilot: Select Model",
         "command": "claude_select_model"
     },
     {
-        "caption": "Claude: Set Default Model",
+        "caption": "PHPPilot: Set Default Model",
         "command": "claude_set_default_model"
     },
     {
-        "caption": "Claude: Refresh Models",
+        "caption": "PHPPilot: Refresh Models",
         "command": "claude_refresh_models"
     },
     {
-        "caption": "Claude: Copy Conversation",
+        "caption": "PHPPilot: Copy Conversation",
         "command": "claude_code_copy"
     },
     {
-        "caption": "Claude: Interrupt",
+        "caption": "PHPPilot: Interrupt",
         "command": "claude_code_interrupt"
     },
     {
-        "caption": "Claude: Permission Mode...",
+        "caption": "PHPPilot: Permission Mode...",
         "command": "claude_code_toggle_permission_mode"
     },
     {
-        "caption": "Claude: Manage Auto-Allowed Tools...",
+        "caption": "PHPPilot: Manage Auto-Allowed Tools...",
         "command": "claude_code_manage_auto_allowed_tools"
     },
     {
-        "caption": "Claude: Reset Input Mode",
+        "caption": "PHPPilot: Reset Input Mode",
         "command": "claude_code_reset_input"
     },
     {
-        "caption": "Claude: Queue Prompt",
+        "caption": "PHPPilot: Queue Prompt",
         "command": "claude_code_queue_prompt"
     },
     {
-        "caption": "Claude: View Session History...",
+        "caption": "PHPPilot: View Session History...",
         "command": "claude_code_view_history"
     },
     {
-        "caption": "Claude: Save Checkpoint...",
+        "caption": "PHPPilot: Save Checkpoint...",
         "command": "claude_code_save_checkpoint"
     },
     {
-        "caption": "Claude: Show Usage",
+        "caption": "PHPPilot: Show Usage",
         "command": "claude_code_usage"
     },
     {
-        "caption": "Claude: Show Usage Graph",
+        "caption": "PHPPilot: Show Usage Graph",
         "command": "claude_code_show_usage_graph"
     },
     {
-        "caption": "Claude: Open Link at Cursor",
+        "caption": "PHPPilot: Open Link at Cursor",
         "command": "claude_open_link"
     },
     {
-        "caption": "Claude: Toggle Tool Output Fold",
+        "caption": "PHPPilot: Toggle Tool Output Fold",
         "command": "claude_toggle_tool_fold"
     },
     {
-        "caption": "Claude: Sleep Session",
+        "caption": "PHPPilot: Sleep Session",
         "command": "claude_sleep_session"
     },
     {
-        "caption": "Claude: Wake Session",
+        "caption": "PHPPilot: Wake Session",
         "command": "claude_wake_session"
     },
     {
-        "caption": "Claude: Attach File...",
+        "caption": "PHPPilot: Attach File...",
         "command": "claude_attach_file"
     },
     {
-        "caption": "Claude: Swarm Monitor",
+        "caption": "PHPPilot: Swarm Monitor",
         "command": "claude_code_swarm_monitor"
     },
     {
-        "caption": "Claude: MCP Marketplace",
+        "caption": "PHPPilot: MCP Marketplace",
         "command": "claude_mcp_marketplace"
     },
     {
-        "caption": "Claude: Check / Install PHP & LSP Setup",
+        "caption": "PHPPilot: Check / Install PHP & LSP Setup",
         "command": "claude_check_lsp_setup"
     },
     {
-        "caption": "Claude: Generate Commit Message",
+        "caption": "PHPPilot: Generate Commit Message",
         "command": "claude_code_git_commit_message"
     },
     {
-        "caption": "Claude: Git Status",
+        "caption": "PHPPilot: Git Status",
         "command": "claude_code_git_status"
     },
     {
-        "caption": "Claude: Review Branch",
+        "caption": "PHPPilot: Review Branch",
         "command": "claude_code_review_branch"
     },
     {
-        "caption": "Claude: Add Memory",
+        "caption": "PHPPilot: Add Memory",
         "command": "claude_memory_add"
     },
     {
-        "caption": "Claude: List Memories",
+        "caption": "PHPPilot: List Memories",
         "command": "claude_memory_list"
     },
     {
-        "caption": "Claude: Clear All Memories",
+        "caption": "PHPPilot: Clear All Memories",
         "command": "claude_memory_clear"
     },
     {
-        "caption": "Claude: Voice Input",
+        "caption": "PHPPilot: Voice Input",
         "command": "claude_voice_input"
     },
     {
-        "caption": "Claude: Skills Marketplace",
+        "caption": "PHPPilot: Skills Marketplace",
         "command": "claude_skills_marketplace"
     },
     {
-        "caption": "Claude: List Active Skills",
+        "caption": "PHPPilot: List Active Skills",
         "command": "claude_skills_list"
     },
     {
-        "caption": "Claude: Disable All Skills",
+        "caption": "PHPPilot: Disable All Skills",
         "command": "claude_skills_disable_all"
     },
     {
-        "caption": "Claude: Open Terminal",
+        "caption": "PHPPilot: Open Terminal",
         "command": "claude_terminal_open"
     },
     {
-        "caption": "Claude: Toggle Terminal",
+        "caption": "PHPPilot: Toggle Terminal",
         "command": "claude_toggle_terminal"
     },
     {
-        "caption": "Claude: Restart Terminal",
+        "caption": "PHPPilot: Restart Terminal",
         "command": "claude_terminal_restart"
     },
     {
-        "caption": "Claude: Terminal Send",
+        "caption": "PHPPilot: Terminal Send",
         "command": "claude_terminal_send"
     },
     {
-        "caption": "Claude: Output Settings",
-        "command": "edit_settings",
-        "args": {
-            "base_file": "${packages}/ClaudeCode/ClaudeOutput.sublime-settings",
-            "default": "// Claude Output View Settings\n// See default settings on the left for available options\n{\n}\n"
-        }
+        "caption": "PHPPilot: Output Settings",
+        "command": "claude_output_settings"
+    },
+    {
+        "caption": "PHPPilot: Key Bindings",
+        "command": "claude_key_bindings"
+    },
+    {
+        "caption": "PHPPilot: Update Plugin",
+        "command": "claude_update_plugin"
     }
 ]

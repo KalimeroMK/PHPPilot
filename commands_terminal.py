@@ -15,8 +15,11 @@ import os
 import sublime
 import sublime_plugin
 
+from .constants import PACKAGE_NAME
+
 PANEL_NAME = "Claude Terminal"
 PANEL_ID = "output.{}".format(PANEL_NAME)
+_DEFAULT_TERMINAL_SCHEME = "Packages/{}/ClaudeCode.hidden-color-scheme".format(PACKAGE_NAME)
 
 # Settings a terminal view needs; "claude_terminal" is also what the package's
 # key bindings match on, so without it every keystroke goes to the editor.
@@ -33,7 +36,7 @@ _VIEW_SETTINGS = {
     "draw_unicode_white_space": False,
     "draw_indent_guides": False,
     "scroll_past_end": False,
-    "color_scheme": "Packages/ClaudeCode/ClaudeCode.hidden-color-scheme",
+    "color_scheme": _DEFAULT_TERMINAL_SCHEME,
 }
 
 
@@ -55,7 +58,7 @@ def terminal_color_scheme_for_ui(force_bg=None, force_fg=None, target_name="Clau
     """Return a terminal color_scheme matching the user's active Sublime color_scheme background."""
     import json
 
-    default_scheme = "Packages/ClaudeCode/ClaudeCode.hidden-color-scheme"
+    default_scheme = _DEFAULT_TERMINAL_SCHEME
     try:
         ui = sublime.ui_info() if hasattr(sublime, "ui_info") else {}
         if not isinstance(ui, dict):
@@ -68,7 +71,7 @@ def terminal_color_scheme_for_ui(force_bg=None, force_fg=None, target_name="Clau
 
         pkg_root = os.path.dirname(os.path.abspath(__file__))
         auto_file = os.path.join(pkg_root, target_name)
-        res_path = "Packages/ClaudeCode/{}".format(target_name)
+        res_path = "Packages/{}/{}".format(PACKAGE_NAME, target_name)
         sig = (
             bg, fg,
             palette.get("redish"), palette.get("greenish"),

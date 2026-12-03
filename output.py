@@ -108,7 +108,8 @@ class OutputView(PlanUIRendererMixin, PermissionUIRendererMixin, QuestionUIRende
             f"claude_output_{self.view.id()}", self._apply_output_settings
         )
         try:
-            self.view.assign_syntax("Packages/ClaudeCode/ClaudeOutput.sublime-syntax")
+            from .constants import PACKAGE_NAME
+            self.view.assign_syntax("Packages/{}/ClaudeOutput.sublime-syntax".format(PACKAGE_NAME))
             custom_scheme = (
                 sublime.load_settings("ClaudeOutput.sublime-settings").get("color_scheme")
                 or settings.get("output_color_scheme")

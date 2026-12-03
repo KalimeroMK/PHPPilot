@@ -1,0 +1,35 @@
+===============================================================================
+  PHPPilot — Installed Successfully!
+===============================================================================
+
+PHPPilot turns Sublime Text 4 into a lightweight (~250 MB RAM) PHP, Laravel,
+Symfony, and Yii2/Yii3 IDE powered by multi-model AI (Claude, Kimi, Gemini,
+Ollama, OpenAI, DeepSeek, Codex, Copilot) and LSP-intelephense.
+
+Built on top of tommo/sublime-claude (MIT License).
+Repository: https://github.com/KalimeroMK/sublime-claude
+
+Quick Start
+-----------
+1. Open a PHP / Laravel / Symfony / Yii project folder.
+   (If LSP or LSP-intelephense are missing, PHPPilot will offer a 1-click
+   install automatically.)
+2. Open settings via `Preferences > Package Settings > PHPPilot > Settings`
+   or Command Palette -> `PHPPilot: Settings`.
+3. Start an AI session via `Cmd+Alt+C` (`Ctrl+Alt+C`) or `PHPPilot: New Session`.
+
+Essential Shortcuts
+-------------------
+- `Cmd+I` / `Ctrl+I`          Inline Edit in-place (`Cmd+Enter` Accept / `Esc` Reject)
+- `Alt+Enter`                 Smart Actions (LSP quick-fixes + AI Fix + Tests)
+- `Cmd+Shift+.`               Fix Error at Cursor (LSP / PHPStan)
+- `Cmd+Click` / `Cmd+Alt+B`   Framework-aware Go to Definition (Blade/Twig/Routes/Config)
+- `Cmd+Alt+T`                 Jump Between Source and Test
+- `Cmd+Shift+Y`               Run Single PHP Test at Cursor (Pest / PHPUnit / Codeception)
+- `Cmd+Shift+E`               Run PHP in App Context (Laravel Tinker / Symfony / Yii)
+- `Ctrl+\``                    Toggle Embedded PTY Terminal
+
+Slash Switcher (in `◎` chat input)
+----------------------------------
+Type `/claude`, `/kimi`, `/gemini`, `/ollama`, `/model <id>`, or `@model`,
+`@routes`, `@module`, `@console`, `@quality`, `@branch`.
