@@ -8,7 +8,7 @@
     //   - Otherwise                       → uses Claude / Kimi (default)
     //
     // You can also force a backend explicitly:
-    // "default_backend": "claude",   // Options: "claude", "openai", "deepseek", "codex"
+    // "default_backend": "claude",   // Options: "claude", "kimi", "gemini", "openai", "deepseek", "codex", "copilot"
 
     // =========================================================================
     // CLAUDE / KIMI BACKEND (default — uses the official `claude` CLI)

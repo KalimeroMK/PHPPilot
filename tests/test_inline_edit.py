@@ -123,6 +123,13 @@ class InlineEditTest(unittest.TestCase):
         self.assertFalse(bool(view.settings().get("claude_inline_edit_pending")))
         self.assertFalse(ie.has_pending_inline_edit(view))
 
+    def test_resolve_claude_bin_honors_claude_cli_path_setting(self):
+        ie = load("inline_edit")
+        self.assertEqual(
+            ie._resolve_claude_bin({"claude_cli_path": "/custom/claude-bin"}),
+            "/custom/claude-bin",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

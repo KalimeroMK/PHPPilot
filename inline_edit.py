@@ -116,6 +116,15 @@ def _find_binary(name, candidates):
     return name
 
 
+def _resolve_claude_bin(settings):
+    configured = (settings.get("claude_cli_path") or settings.get("claude_path") or "").strip()
+    if configured and configured != "claude":
+        return os.path.expanduser(configured)
+    return _find_binary(
+        "claude", ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
+    )
+
+
 def run_inline_llm(instruction, selected_code, file_path="", surrounding_context="", backend_name=None, model_id=None):
     """Execute a fast non-interactive single-shot edit on the active/configured backend."""
     settings = sublime.load_settings("ClaudeCode.sublime-settings")
@@ -137,9 +146,7 @@ def run_inline_llm(instruction, selected_code, file_path="", surrounding_context
             env["PATH"] = extra + os.pathsep + env.get("PATH", "")
 
     if backend in ("kimi", "gemini"):
-        fast_claude = settings.get("claude_path") or _find_binary(
-            "claude", ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
-        )
+        fast_claude = _resolve_claude_bin(settings)
         if os.path.isfile(fast_claude) and os.access(fast_claude, os.X_OK):
             backend = "claude"
             spec = backends.get("claude")
@@ -203,9 +210,7 @@ def run_inline_llm(instruction, selected_code, file_path="", surrounding_context
             raw = ((choices[0].get("message") or {}).get("content")) if choices else ""
         return strip_markdown_fences(raw, original_text=selected_code)
 
-    claude_bin = settings.get("claude_path") or _find_binary(
-        "claude", ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude")
-    )
+    claude_bin = _resolve_claude_bin(settings)
     if spec.dynamic_env:
         raw_settings = {
             "deepseek_api_key": settings.get("deepseek_api_key", ""),

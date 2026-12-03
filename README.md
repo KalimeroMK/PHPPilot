@@ -115,7 +115,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 842 unit tests, mock Sublime API |
+| **Tests** | Minimal | 845 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -125,12 +125,16 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 
 This build extends the base project with additional features, bug fixes, and a full test suite.
 
-> **Upstream sync status:** `tommo/sublime-claude` has ~30 new commits since last merge (as of May 2026). Notable upstream additions: live output settings, PTY terminal agent blocking, session bookmarks, undo quick panel, background task notification coalescing, and conversation-history truncation surfacing. Planning to merge these in a future update.
-
 ### Additional Features (not in the original)
 
 | Feature | Description |
 |---------|-------------|
+| **Inline Edit (`Cmd+I` / `Ctrl+I`)** | Rewrite selected code or current line in-place with automatic indentation alignment and `[✓ Accept ⌘↵]` / `[✕ Reject Esc]` phantom bar |
+| **Slash Backend & Model Switcher** | Switch providers or models straight from `◎` input: `/claude`, `/kimi`, `/gemini`, `/ollama`, `/openai`, `/codex`, `/copilot`, `/deepseek`, `/backend <name>`, `/model <id>` |
+| **Fix Error at Cursor (`Cmd+Shift+.`)** | Reads LSP diagnostics at/near the cursor (falling back to PHPStan for `.php`) and sends a surgical root-cause fix prompt |
+| **Generate PHP Test** | Detects Pest vs PHPUnit from `composer.json`, computes `Unit` vs `Feature` target path, attaches Laravel model schema when applicable, and generates + runs the test |
+| **Branch Review (`@branch`)** | Collects `git diff` against the base branch (or working tree) plus Pint/PHPStan findings on changed PHP files; paired with `Claude: Review Branch` |
+| **Clickable Paths & Tool Folding** | `Cmd+Click` opens project-relative, `#L35`, and shortened `.../file.php:line` references in the code pane, or folds/unfolds tool output blocks |
 | **Context Window Gauge** | Visual 10-segment bar in the status bar showing context usage percentage with color coding (🟢🟡🔴) |
 | **Auto-Compact Context** | Automatically sends `/compact` when context exceeds a threshold (default 70%) — prevents empty responses from context overflow |
 | **Claude CLI Auto-Detection** | Auto-finds `claude` binary in common paths (`~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`) when not in PATH |
@@ -155,7 +159,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | On first run, offers to install the `LSP` package and a language server matched to the project (detected from `composer.json`, `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`) |
-| **Comprehensive Test Suite** | 815 unit tests covering all core utilities, running in ~1.8s with a mock Sublime API |
+| **Comprehensive Test Suite** | 845 unit tests covering all core utilities, running in ~2.3s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -204,7 +208,8 @@ This build extends the base project with additional features, bug fixes, and a f
   `LSP-rust-analyzer`). The plugin offers to install both on first run —
   `LSP` alone is a framework with no server, so both are needed.
 - One or more backends:
-  - **Kimi/Claude** — `claude` CLI (v2.1+, native binary)
+  - **Claude** — `claude` CLI (v2.1+, native binary)
+  - **Kimi / Gemini** — `kimi` Code CLI (`~/.kimi-code/bin/kimi`, persistent `kimi acp` server powering `kimi-code/*` and `google/gemini-*` models)
   - **Ollama** — local models (qwen, llama, mistral, etc.)
   - **OpenAI-compatible** — any OpenAI-compatible API server
   - **DeepSeek** — API key only
@@ -272,14 +277,16 @@ The plugin auto-detects which backend to use based on your settings:
 
 | Backend | Trigger | Description |
 |---------|---------|-------------|
-| **Kimi/Claude** | Default (no `openai_base_url` set) | Cloud API via `claude` CLI |
-| **Ollama** | `openai_base_url` is set | Local models via Ollama |
-| **OpenAI-compatible** | `openai_base_url` is set | Any OpenAI-compatible server |
-| **DeepSeek** | `deepseek_api_key` is set | Anthropic-compatible endpoint |
-| **Codex** | `default_backend: "codex"` | OpenAI Codex CLI |
-| **Copilot** | `default_backend: "copilot"` | GitHub Copilot SDK |
+| **Claude** | Default (no `openai_base_url` set) | Cloud API / subscription via persistent `claude` CLI |
+| **Kimi** | `default_backend: "kimi"` or `/kimi` | Persistent `kimi acp` JSON-RPC server (`kimi-code/*`) |
+| **Gemini** | `default_backend: "gemini"` or `/gemini` | Persistent `kimi acp` JSON-RPC server (`google/gemini-*`) |
+| **Ollama** | `openai_base_url` is set (or `/ollama`) | Local models via Ollama NDJSON streaming |
+| **OpenAI-compatible** | `openai_base_url` is set (or `/openai`) | Any OpenAI-compatible SSE server |
+| **DeepSeek** | `deepseek_api_key` is set (or `/deepseek`) | Anthropic-compatible endpoint |
+| **Codex** | `default_backend: "codex"` (or `/codex`) | OpenAI Codex CLI |
+| **Copilot** | `default_backend: "copilot"` (or `/copilot`) | GitHub Copilot SDK |
 
-You can also force a backend with `"default_backend": "claude" | "openai" | "deepseek" | "codex" | "copilot"`.
+You can also force a backend with `"default_backend": "claude" | "kimi" | "gemini" | "openai" | "deepseek" | "codex" | "copilot"`.
 
 [↑ Back to Top](#table-of-contents)
 
@@ -293,6 +300,13 @@ All commands available via Command Palette (`Cmd+Shift+P`): type "Claude"
 
 | Command | Keybinding | Description |
 |---------|------------|-------------|
+| **Inline Edit...** | `Cmd+I` / `Ctrl+I` | Rewrite selected code or current line in-place with `[✓ Accept]` / `[✕ Reject]` phantom |
+| **Accept Inline Edit** | `Cmd+Enter` / `Ctrl+Enter` | Accept pending inline edit preview |
+| **Reject Inline Edit** | `Escape` | Revert pending inline edit back to original code |
+| **Fix Error at Cursor** | `Cmd+Shift+.` / `Ctrl+Shift+.` | Send LSP diagnostic (or PHPStan error) at cursor for a surgical fix |
+| **Generate PHP Test** | — | Generate and run Pest or PHPUnit test for active `.php` file |
+| **Review Branch** | — | Review branch diff vs base branch with Pint/PHPStan report |
+| **Go to Definition (Laravel/Yii aware)** | `Cmd+Alt+B` / `Cmd+Click` | Navigate Blade/Livewire/Laravel/Yii strings, else hand off to LSP |
 | Query | — | Send a query to Claude |
 | Query Selection | — | Query about selected code |
 | Query File | — | Query about current file |
@@ -334,7 +348,8 @@ All commands available via Command Palette (`Cmd+Shift+P`): type "Claude"
 | Clear Notifications | — | Clear all notification badges |
 | Permission Mode... | — | Toggle permission mode (default/acceptEdits/bypass) |
 | Manage Auto-Allowed Tools... | — | View/remove auto-allowed tool patterns |
-| Open Link at Cursor | — | Open URL under cursor in browser |
+| Open Link at Cursor | `Cmd+Click` | Open URL or `file:line` / `.../short/path` in editor (or fold tool output) |
+| Toggle Tool Output Fold | — | Fold or unfold tool output block under cursor |
 | **Show Usage** | — | Show token usage for current query |
 | **Show Usage Graph** | — | ASCII bar chart of token usage per query |
 | **Attach File...** | `Cmd+Shift+F` | Attach any file or image to context (auto-detects type) |
@@ -357,7 +372,8 @@ The output view features an inline input area (marked with `◎`) where you type
 
 - **Enter** - Submit prompt
 - **Shift+Enter** - Insert newline (multiline prompts)
-- **@** - Open context menu (add files, `@codebase`, `@git`, `@web`, `@terminal`, folder, or clear context)
+- **Slash commands** - `/claude`, `/kimi`, `/gemini`, `/ollama`, `/openai`, `/codex`, `/copilot`, `/deepseek`, `/backend <name>` (optional prompt after command sends immediately), `/model [id]`, `/clear`, `/compact`, `/context`
+- **@** - Open context menu (add files, `@codebase`, `@git`, `@branch`, `@web`, `@model`, `@routes`, `@module`, `@artisan`, `@quality`, browse, or clear context)
 - **Alt+Escape** - Interrupt current query
 
 When a permission prompt appears:
@@ -387,7 +403,12 @@ Tools > Claude Code
 
 ### Context Menu
 
-Right-click selected text and choose "Ask Claude" to query about the selection.
+Right-click in any editor buffer for quick access to:
+- **Ask Claude** — query about the current selection
+- **Claude: Inline Edit...** — rewrite selection/line in-place (`Cmd+I` / `Ctrl+I`)
+- **Claude: Fix Error at Cursor** — fix the LSP or PHPStan error on the current line (`Cmd+Shift+.`)
+- **Claude: Generate PHP Test** — generate and run a Pest/PHPUnit test for the active PHP class
+- **Claude: Attach File...** — attach a file or image to session context
 
 [↑ Back to Top](#table-of-contents)
 
@@ -478,7 +499,7 @@ If left empty, the plugin uses your global `claude` CLI configuration (`~/.claud
     "default_backend": "claude"
 }
 ```
-Options: `"claude"`, `"openai"`, `"deepseek"`, `"codex"`
+Options: `"claude"`, `"kimi"`, `"gemini"`, `"openai"`, `"deepseek"`, `"codex"`, `"copilot"`
 
 ### General Settings
 
@@ -748,6 +769,7 @@ Type `@` in the inline input area to trigger the context menu, or type commands 
 |---------|-------------|
 | `@codebase <query>` | Search entire project for relevant code (TF-IDF, no API needed) |
 | `@git` | Add `git diff --staged` (or unstaged) to context |
+| `@branch [base]` | Add branch diff vs base branch (or working tree) + Pint/PHPStan report on changed PHP files |
 | `@file:<path>` | Inline reference to a specific file |
 | `@web <query>` | Search the web via DuckDuckGo (no API key) |
 | `@terminal` | Inject current terminal output into context |
@@ -1113,11 +1135,7 @@ View title shows session status:
 - `⏸` Sleeping (bridge stopped)
 - `❓` Waiting for permission/question response
 
-Non-Claude sessions show backend name in tab title and have distinct background colors:
-- **Codex** - Green-tinted background
-- **Copilot** - Purple-tinted background
-- **DeepSeek** - Default background
-- **OpenAI** - Default background
+Non-Claude sessions show the backend name in the tab title (e.g. `[kimi]`, `[gemini]`, `[openai]`). By default, all AI output tabs and the embedded terminal inherit your active Sublime `color_scheme` so switching focus between panes never shifts Adaptive window colors (set `"output_color_scheme"` in `ClaudeCode.sublime-settings` or `"color_scheme"` in `ClaudeOutput.sublime-settings` only if you want a custom chat theme).
 
 Supports markdown formatting and fenced code blocks with language-specific syntax highlighting.
 
@@ -1333,7 +1351,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**815 tests** covering all core utilities:
+**845 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1450,8 +1468,8 @@ Instead of spawning a new `claude` process for every query, the bridge maintains
 This eliminates the session lock deadlock that occurred when a new `claude --resume` process tried to acquire the lock while the old process still held it.
 
 ### Backends
-- **Claude**: `bridge/main.py` — Wraps `claude` CLI v2.1+ with persistent subprocess and bidirectional stdio control protocol
-- **Kimi / Gemini**: `bridge/kimi_main.py` — Wraps `kimi` Code CLI (`kimi-code/*` and `google/gemini-*` models) with tool streaming and `-S` session resume
+- **Claude**: `bridge/main.py` — Wraps `claude` CLI v2.1+ with persistent subprocess, `--strict-mcp-config`, and bidirectional stdio control protocol
+- **Kimi / Gemini**: `bridge/kimi_main.py` — Persistent `kimi acp` JSON-RPC server (`kimi-code/*` and `google/gemini-*` models) with live token streaming, MCP injection, permissions, and instant turn cancellation
 - **Ollama/OpenAI**: `bridge/openai_main.py` — Live NDJSON/SSE streaming, tool permissions & guardrails, vision images, TLS verification (`openai_verify_ssl`), and `~/.claude/openai_sessions/` resume persistence
 - **Codex**: `bridge/codex_main.py` — Codex app-server protocol
 - **Copilot**: `bridge/copilot_main.py` — GitHub Copilot SDK
@@ -1486,14 +1504,16 @@ sublime-claude/
 │   └── output_input.py         # Input mode controller mixin
 │
 ├── Commands (split by domain):
-│   ├── commands.py             # Main command definitions
+│   ├── commands.py             # Compatibility facade (__all__ = [])
 │   ├── commands_core.py        # Core commands (query, interrupt, toggle)
 │   ├── commands_session.py     # Session commands (new, resume, wake, fork)
-│   ├── commands_context.py     # Context commands (add file, attach, drag-drop)
+│   ├── commands_context.py     # Context & git commands (add file, attach, branch review)
+│   ├── commands_dev.py         # Fix Error at Cursor & Generate PHP Test
+│   ├── inline_edit.py          # Cmd+I in-place editor rewrite + Accept/Reject phantom
 │   ├── commands_tools.py       # Tool commands (undo edit, MCP marketplace)
-│   ├── commands_ui.py          # UI commands (usage graph, swarm monitor)
+│   ├── commands_ui.py          # UI commands (slash switcher, clickable paths, fold, usage)
 │   ├── commands_nav.py         # Framework-aware Cmd/Ctrl+Click go-to-definition
-│   ├── commands_terminal.py    # Integrated PTY terminal panel commands
+│   ├── commands_terminal.py    # Integrated PTY terminal panel + UI palette sync
 │   └── commands_voice.py       # Voice input commands (macOS only)
 │
 ├── Context, Search & PHP/Laravel:
@@ -1512,8 +1532,10 @@ sublime-claude/
 │
 ├── MCP & Extensions:
 │   ├── mcp_server.py           # Multi-threaded MCP socket server (Unix socket)
+│   ├── mcp_handlers_editor.py  # Editor, git-cached file search, symbol & view handlers
+│   ├── mcp_handlers_session.py # Session, subsession & alarm handlers
 │   ├── tool_router.py          # MCP tool dispatch to Sublime
-│   ├── persona_client.py       # Persona server client
+│   ├── persona_client.py       # Optional persona server client
 │   └── skills_manager.py       # Skills marketplace (install/manage)
 │
 ├── LSP integration:
@@ -1545,7 +1567,8 @@ sublime-claude/
 ├── Bridge (Python 3.10+ subprocesses):
 │   └── bridge/
 │       ├── base.py             # Base bridge class
-│       ├── main.py             # Claude/Kimi bridge (CLI wrapper)
+│       ├── main.py             # Claude/DeepSeek bridge (CLI wrapper)
+│       ├── kimi_main.py        # Kimi & Gemini bridge (persistent `kimi acp` server)
 │       ├── openai_main.py      # Ollama/OpenAI bridge (streaming + tools)
 │       ├── codex_main.py       # Codex bridge (app-server)
 │       ├── copilot_main.py     # Copilot bridge (Copilot SDK)
@@ -1567,7 +1590,7 @@ All bridges emit identical JSON-RPC notifications to Sublime, so the output view
 ### "python3 not found" or bridge won't start
 
 Sublime Text's `PATH` can differ from your terminal's. The plugin searches for Python in this order:
-1. `python3.13`, `python3.12`, `python3.11`, `python3.10`
+1. `python3.15`, `python3.14`, `python3.13`, `python3.12`, `python3.11`, `python3.10`
 2. `python3`
 3. `uv`
 4. `pyenv`
