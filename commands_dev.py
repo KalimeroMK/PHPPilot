@@ -224,6 +224,9 @@ class ClaudeFixErrorAtCursorCommand(sublime_plugin.TextCommand):
         s = self.view.settings()
         return not s.get(OUTPUT_VIEW_SETTING) and not s.get("claude_terminal")
 
+    def is_visible(self):
+        return self.is_enabled()
+
     def run(self, edit):
         window = self.view.window()
         file_path = self.view.file_name()
@@ -295,8 +298,13 @@ class ClaudeGeneratePhpTestCommand(sublime_plugin.WindowCommand):
 
     def is_enabled(self):
         view = self.window.active_view()
-        fname = view.file_name() if view else ""
+        if not view or view.settings().get(OUTPUT_VIEW_SETTING) or view.settings().get("claude_terminal"):
+            return False
+        fname = view.file_name() or ""
         return bool(fname and fname.endswith(".php"))
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self):
         from .session_core import ContextItem
@@ -526,6 +534,16 @@ def build_php_test_command_at_cursor(project_root, file_path, file_content, curs
 class ClaudeJumpSourceTestCommand(sublime_plugin.WindowCommand):
     """Jump between a PHP class and its counterpart test file (Cmd+Alt+T / Ctrl+Alt+T)."""
 
+    def is_enabled(self):
+        view = self.window.active_view()
+        if not view or view.settings().get(OUTPUT_VIEW_SETTING) or view.settings().get("claude_terminal"):
+            return False
+        fname = view.file_name() or ""
+        return bool(fname and fname.endswith(".php"))
+
+    def is_visible(self):
+        return self.is_enabled()
+
     def run(self):
         view = self.window.active_view()
         file_path = view.file_name() if view else None
@@ -561,8 +579,14 @@ class ClaudeRunPhpTestAtCursorCommand(sublime_plugin.TextCommand):
     """Run the single PHP test method/block under cursor in the embedded PTY terminal."""
 
     def is_enabled(self):
+        s = self.view.settings()
+        if s.get(OUTPUT_VIEW_SETTING) or s.get("claude_terminal"):
+            return False
         fname = self.view.file_name() or ""
         return fname.endswith(".php")
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self, edit, whole_file=False):
         window = self.view.window()
@@ -588,6 +612,16 @@ class ClaudeRunPhpTestAtCursorCommand(sublime_plugin.TextCommand):
 
 class ClaudeRunPhpTestFileCommand(sublime_plugin.WindowCommand):
     """Run the entire PHP test file for the active view."""
+
+    def is_enabled(self):
+        view = self.window.active_view()
+        if not view or view.settings().get(OUTPUT_VIEW_SETTING) or view.settings().get("claude_terminal"):
+            return False
+        fname = view.file_name() or ""
+        return bool(fname and fname.endswith(".php"))
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self):
         view = self.window.active_view()
@@ -616,6 +650,9 @@ class ClaudePhpSmartActionsCommand(sublime_plugin.TextCommand):
     def is_enabled(self):
         s = self.view.settings()
         return not s.get(OUTPUT_VIEW_SETTING) and not s.get("claude_terminal")
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self, edit):
         window = self.view.window()

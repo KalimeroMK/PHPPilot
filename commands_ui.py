@@ -1,18 +1,14 @@
-"""Claude Code commands for Sublime Text."""
+"""Claude Code UI, slash-input, link, fold, and memory commands."""
 import json
 import os
+import platform
 import sublime
 import sublime_plugin
-import platform
-
-from .core import get_active_session, get_session_for_view, create_session
-from .session import Session, load_saved_sessions
-from .prompt_builder import PromptBuilder
-from .command_parser import CommandParser
-from .output_models import ToolCall
 
 from . import backends
-DEFAULT_MODELS = backends.default_models_dict()
+from .command_parser import CommandParser
+from .core import get_active_session, get_session_for_view, create_session
+from .output_models import ToolCall
 
 
 class ClaudeCodeTogglePermissionModeCommand(sublime_plugin.WindowCommand):
@@ -718,9 +714,15 @@ class ClaudeToggleToolFoldCommand(sublime_plugin.TextCommand):
     def is_enabled(self):
         return bool(self.view.settings().get("claude_output"))
 
+    def is_visible(self):
+        return self.is_enabled()
+
 
 class ClaudeOpenLinkCommand(sublime_plugin.TextCommand):
     """Open file path or URL under cursor (or fold tool output) with Cmd+click."""
+
+    def is_visible(self):
+        return bool(self.view.settings().get("claude_output"))
 
     def run(self, edit, event=None):
         import webbrowser

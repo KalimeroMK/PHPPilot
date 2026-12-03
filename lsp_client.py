@@ -12,7 +12,6 @@ it schedules itself there and waits from the caller's thread.
 import os
 import threading
 import time
-from typing import Any, Callable, Dict, Optional, Tuple
 
 import sublime
 

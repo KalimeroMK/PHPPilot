@@ -171,7 +171,21 @@ class ClaudeRunPhpInAppCommand(sublime_plugin.TextCommand):
 
     def is_enabled(self):
         s = self.view.settings()
-        return not s.get(OUTPUT_VIEW_SETTING) and not s.get("claude_terminal")
+        if s.get(OUTPUT_VIEW_SETTING) or s.get("claude_terminal"):
+            return False
+        fname = self.view.file_name() or ""
+        vname = self.view.name() or ""
+        if fname.endswith(".php") or vname.endswith(".php"):
+            return True
+        if not fname and hasattr(self.view, "match_selector"):
+            try:
+                return bool(self.view.match_selector(0, "source.php"))
+            except Exception:
+                return False
+        return False
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self, edit):
         window = self.view.window()

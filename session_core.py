@@ -1,7 +1,5 @@
 """Claude Code session management."""
-import json
 import os
-import shlex
 import time
 from typing import Optional, List, Dict, Callable
 
@@ -19,11 +17,10 @@ from .session_notifications import NotificationHandler
 from .session_services import ServiceAdapter
 from .session_context import ContextManager
 from .session_bridge import BridgeManager
-from .constants import CONVERSATION_REGION_KEY, MAX_RELATED_FILES
+from .constants import CONVERSATION_REGION_KEY
 from .session_env import (
     _find_python_310_plus,
     _resolve_model_id,
-    load_saved_sessions,
     _CONTEXT_LIMITS,
     _MODEL_CONTEXT_LIMITS,
 )

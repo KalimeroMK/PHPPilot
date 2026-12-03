@@ -3,8 +3,6 @@
 Manages curated skills that can be installed globally (all projects) or per-project.
 Skills are injected into CLAUDE.md files which Claude Code CLI reads automatically.
 """
-from __future__ import annotations
-
 import json
 import os
 from typing import Dict, List, Optional, Tuple

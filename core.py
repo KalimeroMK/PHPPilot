@@ -1,11 +1,10 @@
 """Claude Code core - session management and plugin lifecycle."""
 import time
+from typing import Optional
 
 import sublime
-import sublime_plugin
-from typing import Dict, Optional
 
-from .session import Session, load_saved_sessions, save_sessions
+from .session import Session, load_saved_sessions
 from .constants import (
     OUTPUT_VIEW_SETTING,
     ACTIVE_VIEW_SETTING,

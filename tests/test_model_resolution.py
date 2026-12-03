@@ -114,13 +114,11 @@ class CommandModelListsSyncTest(unittest.TestCase):
     def test_all_command_modules_match_backends_registry(self):
         backends_mod = load("backends")
         expected = backends_mod.default_models_dict()
-        for mod_name in ("commands_core", "commands_session", "commands_tools",
-                         "commands_context", "commands_ui"):
-            mod = load(mod_name)
-            self.assertEqual(
-                mod.DEFAULT_MODELS, expected,
-                "{}.DEFAULT_MODELS drifted from backends.BACKENDS".format(mod_name),
-            )
+        tools_mod = load("commands_tools")
+        self.assertEqual(
+            tools_mod.DEFAULT_MODELS, expected,
+            "commands_tools.DEFAULT_MODELS drifted from backends.BACKENDS",
+        )
 
     def test_set_default_model_lists_all_registered_backends(self):
         from unittest.mock import MagicMock

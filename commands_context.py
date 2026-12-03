@@ -1,18 +1,11 @@
-"""Claude Code commands for Sublime Text."""
-import json
+"""Claude Code context and git commands for Sublime Text."""
 import os
+import platform
 import sublime
 import sublime_plugin
-import platform
 
-from .core import get_active_session, get_session_for_view, create_session
 from .constants import MAX_DIFF_LENGTH
-from .session import Session, load_saved_sessions
-from .prompt_builder import PromptBuilder
-from .command_parser import CommandParser
-
-from . import backends
-DEFAULT_MODELS = backends.default_models_dict()
+from .core import get_active_session, create_session
 
 
 class ClaudeCodeAddFileCommand(sublime_plugin.WindowCommand):

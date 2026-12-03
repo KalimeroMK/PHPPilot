@@ -4,7 +4,6 @@ import os
 import shlex
 import tempfile
 import threading
-import time
 
 import sublime
 import sublime_plugin
@@ -196,6 +195,9 @@ class ClaudeFormatPhpFileCommand(sublime_plugin.TextCommand):
 
     def is_enabled(self):
         return bool(_eligible_php_file(self.view))
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self, edit):
         file_path = _eligible_php_file(self.view)

@@ -8,35 +8,50 @@
         "command": "claude_inline_edit"
     },
     {
-        "caption": "Claude: Fix Error at Cursor",
-        "command": "claude_fix_error_at_cursor"
+        "caption": "Claude: Open Link / Fold Tool",
+        "command": "claude_open_link"
     },
     {
-        "caption": "Claude: Smart Actions...",
-        "command": "claude_php_smart_actions"
-    },
-    {
-        "caption": "Claude: Format PHP File (Pint / PHP-CS-Fixer)",
-        "command": "claude_format_php_file"
-    },
-    {
-        "caption": "Claude: Jump Between Source and Test",
-        "command": "claude_jump_source_test"
-    },
-    {
-        "caption": "Claude: Run PHP Test at Cursor",
-        "command": "claude_run_php_test_at_cursor"
-    },
-    {
-        "caption": "Claude: Run PHP in App (Tinker / Console)",
-        "command": "claude_run_php_in_app"
-    },
-    {
-        "caption": "Claude: Generate PHP Test",
-        "command": "claude_generate_php_test"
-    },
-    {
-        "caption": "Claude: Attach File...",
-        "command": "claude_attach_file"
+        "caption": "Claude Code",
+        "children": [
+            {
+                "caption": "Smart Actions (Alt+Enter)",
+                "command": "claude_php_smart_actions"
+            },
+            {
+                "caption": "Fix Error at Cursor",
+                "command": "claude_fix_error_at_cursor"
+            },
+            {
+                "caption": "Format PHP File (Pint / PHP-CS-Fixer)",
+                "command": "claude_format_php_file"
+            },
+            { "caption": "-" },
+            {
+                "caption": "Jump Between Source and Test",
+                "command": "claude_jump_source_test"
+            },
+            {
+                "caption": "Run PHP Test at Cursor",
+                "command": "claude_run_php_test_at_cursor"
+            },
+            {
+                "caption": "Run PHP in App (Tinker / Console)",
+                "command": "claude_run_php_in_app"
+            },
+            {
+                "caption": "Generate PHP Test",
+                "command": "claude_generate_php_test"
+            },
+            { "caption": "-" },
+            {
+                "caption": "Attach File...",
+                "command": "claude_attach_file"
+            },
+            {
+                "caption": "Toggle Tool Output Fold",
+                "command": "claude_toggle_tool_fold"
+            }
+        ]
     }
 ]

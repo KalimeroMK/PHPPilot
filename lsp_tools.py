@@ -3,8 +3,6 @@
 `client` is injectable purely so tests can pass a fake; production callers
 leave it at None and get the real module.
 """
-from typing import Any, Dict, Optional
-
 from . import lsp_format
 
 _SEVERITY = {1: "error", 2: "warning", 3: "info", 4: "hint"}

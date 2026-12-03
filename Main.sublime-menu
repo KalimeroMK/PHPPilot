@@ -6,22 +6,112 @@
                 "caption": "Claude Code",
                 "children": [
                     {
-                        "caption": "Start Session",
+                        "caption": "New Session",
                         "command": "claude_code_start"
                     },
                     {
-                        "caption": "Query Claude",
-                        "command": "claude_code_query"
+                        "caption": "New Session with Backend...",
+                        "command": "claude_code_start_with_backend"
                     },
                     {
-                        "caption": "Query Selection",
-                        "command": "claude_code_query_selection"
+                        "caption": "Switch Session...",
+                        "command": "claude_code_switch"
                     },
-                    { "caption": "-" },
+                    {
+                        "caption": "Resume Session...",
+                        "command": "claude_code_resume"
+                    },
                     {
                         "caption": "Toggle Output",
                         "command": "claude_code_toggle"
                     },
+                    { "caption": "-" },
+                    {
+                        "caption": "Ask Claude (Query)",
+                        "command": "claude_code_query"
+                    },
+                    {
+                        "caption": "Inline Edit...",
+                        "command": "claude_inline_edit"
+                    },
+                    {
+                        "caption": "Smart Actions (Alt+Enter)",
+                        "command": "claude_php_smart_actions"
+                    },
+                    {
+                        "caption": "Fix Error at Cursor",
+                        "command": "claude_fix_error_at_cursor"
+                    },
+                    {
+                        "caption": "Review Branch",
+                        "command": "claude_code_review_branch"
+                    },
+                    { "caption": "-" },
+                    {
+                        "caption": "PHP Suite",
+                        "children": [
+                            {
+                                "caption": "Jump Between Source and Test",
+                                "command": "claude_jump_source_test"
+                            },
+                            {
+                                "caption": "Run PHP Test at Cursor",
+                                "command": "claude_run_php_test_at_cursor"
+                            },
+                            {
+                                "caption": "Run PHP Test File",
+                                "command": "claude_run_php_test_file"
+                            },
+                            {
+                                "caption": "Re-run Last PHP Test",
+                                "command": "claude_rerun_last_php_test"
+                            },
+                            {
+                                "caption": "Generate PHP Test",
+                                "command": "claude_generate_php_test"
+                            },
+                            { "caption": "-" },
+                            {
+                                "caption": "Format PHP File (Pint / PHP-CS-Fixer)",
+                                "command": "claude_format_php_file"
+                            },
+                            {
+                                "caption": "Run PHP in App (Tinker / Console)",
+                                "command": "claude_run_php_in_app"
+                            },
+                            {
+                                "caption": "Open PHP Scratchpad",
+                                "command": "claude_open_php_scratchpad"
+                            }
+                        ]
+                    },
+                    {
+                        "caption": "Terminal & Marketplaces",
+                        "children": [
+                            {
+                                "caption": "Toggle Terminal Panel",
+                                "command": "claude_toggle_terminal"
+                            },
+                            {
+                                "caption": "Open Terminal Tab",
+                                "command": "claude_terminal_open"
+                            },
+                            { "caption": "-" },
+                            {
+                                "caption": "Skills Marketplace",
+                                "command": "claude_skills_marketplace"
+                            },
+                            {
+                                "caption": "MCP Marketplace",
+                                "command": "claude_mcp_marketplace"
+                            },
+                            {
+                                "caption": "Swarm Monitor",
+                                "command": "claude_code_swarm_monitor"
+                            }
+                        ]
+                    },
+                    { "caption": "-" },
                     {
                         "caption": "Clear Output",
                         "command": "claude_code_clear"
@@ -30,7 +120,6 @@
                         "caption": "Interrupt",
                         "command": "claude_code_interrupt"
                     },
-                    { "caption": "-" },
                     {
                         "caption": "Stop Session",
                         "command": "claude_code_stop"
@@ -51,6 +140,14 @@
                             "base_file": "${packages}/ClaudeCode/ClaudeOutput.sublime-settings",
                             "default": "// Claude Output View Settings\n// See default settings on the left for available options\n{\n}\n"
                         }
+                    },
+                    {
+                        "caption": "Key Bindings...",
+                        "command": "edit_settings",
+                        "args": {
+                            "base_file": "${packages}/ClaudeCode/Default.sublime-keymap",
+                            "default": "// Claude Code Key Bindings\n// See default bindings on the left\n[\n]\n"
+                        }
                     }
                 ]
             }
@@ -63,36 +160,32 @@
                 "id": "package-settings",
                 "children": [
                     {
-                        "caption": "ClaudeCode",
+                        "caption": "Claude Code",
                         "mnemonic": "C",
                         "children": [
                             {
-                                "caption": "Settings – Default",
-                                "command": "open_file",
+                                "caption": "Settings",
+                                "command": "edit_settings",
                                 "args": {
-                                    "file": "${packages}/ClaudeCode/ClaudeCode.sublime-settings"
+                                    "base_file": "${packages}/ClaudeCode/ClaudeCode.sublime-settings",
+                                    "default": "// Claude Code Settings\n// See default settings on the left for available options\n{\n}\n"
                                 }
                             },
                             {
-                                "caption": "Settings – User",
-                                "command": "open_file",
+                                "caption": "Output Settings",
+                                "command": "edit_settings",
                                 "args": {
-                                    "file": "${packages}/User/ClaudeCode.sublime-settings"
+                                    "base_file": "${packages}/ClaudeCode/ClaudeOutput.sublime-settings",
+                                    "default": "// Claude Output View Settings\n// See default settings on the left for available options\n{\n}\n"
                                 }
                             },
                             { "caption": "-" },
                             {
-                                "caption": "Key Bindings – Default",
-                                "command": "open_file",
+                                "caption": "Key Bindings",
+                                "command": "edit_settings",
                                 "args": {
-                                    "file": "${packages}/ClaudeCode/Default.sublime-keymap"
-                                }
-                            },
-                            {
-                                "caption": "Key Bindings – User",
-                                "command": "open_file",
-                                "args": {
-                                    "file": "${packages}/User/Default (OSX).sublime-keymap"
+                                    "base_file": "${packages}/ClaudeCode/Default.sublime-keymap",
+                                    "default": "// Claude Code Key Bindings\n// See default bindings on the left\n[\n]\n"
                                 }
                             }
                         ]

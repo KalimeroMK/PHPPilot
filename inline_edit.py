@@ -357,6 +357,9 @@ class ClaudeInlineEditAcceptCommand(sublime_plugin.TextCommand):
     def is_enabled(self):
         return has_pending_inline_edit(self.view)
 
+    def is_visible(self):
+        return self.is_enabled()
+
     def run(self, edit):
         accept_inline_edit(self.view)
 
@@ -364,6 +367,9 @@ class ClaudeInlineEditAcceptCommand(sublime_plugin.TextCommand):
 class ClaudeInlineEditRejectCommand(sublime_plugin.TextCommand):
     def is_enabled(self):
         return has_pending_inline_edit(self.view)
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self, edit):
         reject_inline_edit(self.view)
@@ -375,6 +381,9 @@ class ClaudeInlineEditCommand(sublime_plugin.TextCommand):
     def is_enabled(self):
         s = self.view.settings()
         return not s.get(OUTPUT_VIEW_SETTING) and not s.get("claude_terminal")
+
+    def is_visible(self):
+        return self.is_enabled()
 
     def run(self, edit, instruction=None):
         window = self.view.window()

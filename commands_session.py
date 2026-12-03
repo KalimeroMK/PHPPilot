@@ -1,18 +1,12 @@
-"""Claude Code commands for Sublime Text."""
-import json
+"""Claude Code session commands for Sublime Text."""
 import os
 import sublime
 import sublime_plugin
-import platform
-
-from .core import get_active_session, get_session_for_view, create_session
-from .session import Session, load_saved_sessions, load_bookmarks, toggle_bookmark
-from .constants import OUTPUT_VIEW_SETTING, ACTIVE_VIEW_SETTING
-from .prompt_builder import PromptBuilder
-from .command_parser import CommandParser
 
 from . import backends
-DEFAULT_MODELS = backends.default_models_dict()
+from .constants import OUTPUT_VIEW_SETTING, ACTIVE_VIEW_SETTING
+from .core import get_active_session, create_session
+from .session import Session, load_saved_sessions, load_bookmarks, toggle_bookmark
 
 
 class ClaudeCloseSessionCommand(sublime_plugin.TextCommand):

@@ -1,19 +1,13 @@
-"""Claude Code commands for Sublime Text."""
-import json
+"""Claude Code core commands for Sublime Text."""
 import os
 import sublime
 import sublime_plugin
-import platform
 
-from .core import get_active_session, get_session_for_view, create_session
-from .session import Session, load_saved_sessions
-from .prompt_builder import PromptBuilder
-from .command_parser import CommandParser
-
-# Fallback model lists per backend (used when no cache/settings available).
-# Sourced from backends.BACKENDS registry — one place to add a backend.
 from . import backends
-DEFAULT_MODELS = backends.default_models_dict()
+from .constants import BACKEND_SETTING, OUTPUT_VIEW_SETTING
+from .core import get_active_session, create_session
+from .prompt_builder import PromptBuilder
+from .session import Session
 
 
 class ClaudeCodeStartCommand(sublime_plugin.WindowCommand):
@@ -330,17 +324,18 @@ class ClaudeCodeQueryCommand(sublime_plugin.WindowCommand):
     """Open input for query (focuses output and enters input mode)."""
     def run(self) -> None:
         s = get_active_session(self.window) or create_session(self.window)
+        if s.is_sleeping:
+            s.wake()
         s.output.show()
         s._enter_input_with_draft()
 
 
-
 class ClaudeCodeRestartCommand(sublime_plugin.WindowCommand):
-    """Restart session, keeping the output view."""
+    """Restart session, keeping the output view and backend."""
     def run(self) -> None:
-
         old_session = get_active_session(self.window)
         old_view = None
+        target_backend = old_session.backend if old_session else "claude"
 
         if old_session:
             old_view = old_session.output.view
@@ -348,10 +343,8 @@ class ClaudeCodeRestartCommand(sublime_plugin.WindowCommand):
             if old_view and old_view.id() in sublime._claude_sessions:
                 del sublime._claude_sessions[old_view.id()]
 
-        # Create new session
-        new_session = Session(self.window)
+        new_session = Session(self.window, backend=target_backend)
 
-        # Reuse existing view if available
         if old_view and old_view.is_valid():
             new_session.output.view = old_view
             new_session.output.clear()
@@ -359,21 +352,32 @@ class ClaudeCodeRestartCommand(sublime_plugin.WindowCommand):
 
         new_session.start()
         if new_session.output.view:
-            new_session.output.view.set_name("Claude")
+            spec = backends.get(target_backend)
+            if target_backend != "claude":
+                new_session.output.view.settings().set(BACKEND_SETTING, target_backend)
+            new_session.output.set_name(spec.label)
             if new_session.output.view.id() not in sublime._claude_sessions:
                 sublime._claude_sessions[new_session.output.view.id()] = new_session
         new_session.output.show()
         sublime.status_message("Session restarted")
 
 
-
 class ClaudeCodeQuerySelectionCommand(sublime_plugin.TextCommand):
+    def is_enabled(self) -> bool:
+        s = self.view.settings()
+        return not s.get(OUTPUT_VIEW_SETTING) and not s.get("claude_terminal")
+
+    def is_visible(self) -> bool:
+        return self.is_enabled()
+
     def run(self, edit: sublime.Edit) -> None:
         sel = self.view.sel()
-        if not sel or sel[0].empty():
+        if not sel:
             return
-
-        text = self.view.substr(sel[0])
+        reg = sel[0] if not sel[0].empty() else self.view.line(sel[0].begin())
+        text = self.view.substr(reg)
+        if not text.strip():
+            return
         fname = self.view.file_name() or "untitled"
 
         self.view.window().show_input_panel(
@@ -387,17 +391,16 @@ class ClaudeCodeQuerySelectionCommand(sublime_plugin.TextCommand):
         if not prompt.strip():
             return
         window = self.view.window()
-        s = get_active_session(window)
-        if not s:
-            s = create_session(window)
+        s = get_active_session(window) or create_session(window)
+        if s.is_sleeping:
+            s.wake()
         q = PromptBuilder.selection_query(prompt, fname, selection)
         s.output.show()
         s.output._move_cursor_to_end()
         if s.initialized:
             s.query(q)
         else:
-            sublime.set_timeout(lambda: s.query(q), 500)
-
+            s._queued_prompts.append(q)
 
 
 class ClaudeCodeQueryFileCommand(sublime_plugin.WindowCommand):
@@ -408,9 +411,9 @@ class ClaudeCodeQueryFileCommand(sublime_plugin.WindowCommand):
             sublime.status_message("No file to send")
             return
 
-        s = get_active_session(self.window)
-        if not s:
-            s = create_session(self.window)
+        s = get_active_session(self.window) or create_session(self.window)
+        if s.is_sleeping:
+            s.wake()
         content = view.substr(sublime.Region(0, view.size()))
         fname = view.file_name()
 
@@ -433,7 +436,7 @@ class ClaudeCodeQueryFileCommand(sublime_plugin.WindowCommand):
         if s.initialized:
             s.query(q)
         else:
-            sublime.set_timeout(lambda: s.query(q), 500)
+            s._queued_prompts.append(q)
 
 
 
