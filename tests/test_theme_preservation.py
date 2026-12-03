@@ -109,6 +109,33 @@ class ThemePreservationTest(unittest.TestCase):
                 "Backend '{}' forced color_scheme {!r}, causing Adaptive theme flicker".format(name, spec.theme),
             )
 
+    def test_disables_inactive_sheet_dimming_unless_user_explicitly_configured_it(self):
+        import sublime
+        core = load("core")
+        orig_load = sublime.load_settings
+        orig_res = getattr(sublime, "load_resource", None)
+        orig_dec = getattr(sublime, "decode_value", None)
+        try:
+            prefs = FakeSettings({"inactive_sheet_dimming": True})
+            sublime.load_settings = lambda name: prefs
+            sublime.load_resource = lambda path: "{}"
+            sublime.decode_value = lambda raw: {}
+            core._disable_inactive_sheet_dimming_unless_user_set()
+            self.assertEqual(prefs.get("inactive_sheet_dimming"), False)
+
+            # Explicit user choice in Packages/User/Preferences.sublime-settings is respected
+            prefs2 = FakeSettings({"inactive_sheet_dimming": True})
+            sublime.load_settings = lambda name: prefs2
+            sublime.decode_value = lambda raw: {"inactive_sheet_dimming": True}
+            core._disable_inactive_sheet_dimming_unless_user_set()
+            self.assertEqual(prefs2.get("inactive_sheet_dimming"), True)
+        finally:
+            sublime.load_settings = orig_load
+            if orig_res is not None:
+                sublime.load_resource = orig_res
+            if orig_dec is not None:
+                sublime.decode_value = orig_dec
+
 
 if __name__ == "__main__":
     unittest.main()

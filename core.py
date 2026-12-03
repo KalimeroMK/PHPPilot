@@ -16,11 +16,36 @@ from .constants import (
 _auto_sleep_timer = None
 
 
+def _disable_inactive_sheet_dimming_unless_user_set() -> None:
+    """Prevent side-by-side editor/AI panes from washing out when switching focus.
+
+    Themes such as Monokai Pro Light apply `background_modifier: blend(#ede7e5 0%)`
+    to `!highlighted` sheets whenever Sublime's default `inactive_sheet_dimming`
+    is true, turning the unfocused pane white/beige on every click. Respects any
+    explicit `inactive_sheet_dimming` entry in Packages/User/Preferences.sublime-settings.
+    """
+    try:
+        user_dict = {}
+        try:
+            raw = sublime.load_resource("Packages/User/Preferences.sublime-settings")
+            parsed = sublime.decode_value(raw)
+            if isinstance(parsed, dict):
+                user_dict = parsed
+        except Exception:
+            pass
+        if "inactive_sheet_dimming" not in user_dict:
+            sublime.load_settings("Preferences.sublime-settings").set("inactive_sheet_dimming", False)
+    except Exception:
+        pass
+
+
 def plugin_loaded() -> None:
     """Called when plugin is loaded. Start MCP server and notalone client."""
     # Initialize session registry on sublime module (singleton)
     if not hasattr(sublime, '_claude_sessions'):
         sublime._claude_sessions = {}
+
+    _disable_inactive_sheet_dimming_unless_user_set()
 
     # Record Sublime's async worker so lsp_client can refuse to block it.
     # LSP delivers request responses on that thread; blocking it means the
