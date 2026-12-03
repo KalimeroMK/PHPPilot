@@ -104,6 +104,48 @@ class CheckTest(unittest.TestCase):
         check(rec, present=(), folders=(), markers=())
         self.assertEqual(rec.prompts, [])
 
+    def test_recommends_laravel_blade_syntax_for_laravel_and_twig_for_symfony(self):
+        rec_lar = Recorder()
+        check(rec_lar, present=("LSP", "LSP-intelephense"), markers=("composer.json", "artisan"))
+        self.assertEqual(rec_lar.prompts[0]["packages"], ["Laravel Blade"])
+        self.assertEqual(rec_lar.installed, [["Laravel Blade"]])
+
+        rec_sym = Recorder()
+        check(rec_sym, present=("LSP", "LSP-intelephense"), markers=("composer.json", "bin/console"))
+        self.assertEqual(rec_sym.prompts[0]["packages"], ["PHP-Twig"])
+        self.assertEqual(rec_sym.installed, [["PHP-Twig"]])
+
+    def test_force_check_overrides_never_setting(self):
+        rec = Recorder()
+        install.check(
+            installed=lambda name: False,
+            marker_exists=lambda path: path.endswith("composer.json"),
+            folders=["/proj"],
+            setting="never",
+            force=True,
+            prompt=rec.prompt,
+            install=rec.install,
+            save_setting=rec.save,
+        )
+        self.assertEqual(rec.installed, [["LSP", "LSP-intelephense"]])
+
+    def test_install_bootstraps_package_control_when_missing(self):
+        ran_cmds = []
+        install.install_with_package_control(
+            ["LSP", "LSP-intelephense"],
+            installed=lambda name: False,
+            run_cmd=lambda cmd, args=None: ran_cmds.append((cmd, args)),
+            schedule=lambda fn, _ms: None,
+        )
+        self.assertEqual(ran_cmds[0][0], "install_package_control")
+
+    def test_check_once_for_folders_deduplicates_per_session(self):
+        install._CHECKED_ROOTS.clear()
+        calls = []
+        install.check_once_for_folders(["/proj/a"], runner=lambda folders: calls.append(folders))
+        install.check_once_for_folders(["/proj/a"], runner=lambda folders: calls.append(folders))
+        self.assertEqual(len(calls), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

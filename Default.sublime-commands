@@ -240,6 +240,10 @@
         "command": "claude_mcp_marketplace"
     },
     {
+        "caption": "Claude: Check / Install PHP & LSP Setup",
+        "command": "claude_check_lsp_setup"
+    },
+    {
         "caption": "Claude: Generate Commit Message",
         "command": "claude_code_git_commit_message"
     },

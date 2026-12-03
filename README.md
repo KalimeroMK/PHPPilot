@@ -120,7 +120,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 873 unit tests, mock Sublime API |
+| **Tests** | Minimal | 880 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -163,8 +163,8 @@ This build extends the base project with additional features, bug fixes, and a f
 | **PHP Quality Loop** | `@quality` runs the project's own Pint and PHPStan and feeds the findings back — a signal intelephense diagnostics cannot give, since they know nothing about your PHPStan level or Pint ruleset |
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
-| **LSP Install Check** | On first run, offers to install the `LSP` package and a language server matched to the project (detected from `composer.json`, `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`) |
-| **Comprehensive Test Suite** | 873 unit tests covering all core utilities, running in ~2.6s with a mock Sublime API |
+| **LSP Install Check** | Auto-detects opened folders/files and offers one-click install of `LSP`, `LSP-intelephense` (`composer.json`), `Laravel Blade` (`artisan`), `PHP-Twig` (`bin/console`), `LSP-typescript`, `LSP-pyright`, `LSP-gopls`, `LSP-rust-analyzer` (auto-bootstrapping Package Control on fresh Sublime installs) |
+| **Comprehensive Test Suite** | 880 unit tests covering all core utilities, running in ~2.6s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -367,6 +367,7 @@ All commands available via Command Palette (`Cmd+Shift+P`): type "Claude"
 | **Attach File...** | `Cmd+Shift+F` | Attach any file or image to context (auto-detects type) |
 | **Swarm Monitor** | — | Dashboard of all active sessions and subsessions |
 | **MCP Marketplace** | — | Browse and install 21 MCP servers with one click |
+| **Check / Install PHP & LSP Setup** | — | Verify and one-click install `LSP`, `LSP-intelephense`, `Laravel Blade` / `PHP-Twig` (+ check `php` & `node` binaries) |
 | **Generate Commit Message** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **Voice Input** | `Cmd+Shift+R` | Record audio, transcribe via Whisper API, insert text (macOS only) |
@@ -1326,7 +1327,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**873 tests** covering all core utilities:
+**880 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)

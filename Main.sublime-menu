@@ -106,6 +106,10 @@
                                 "command": "claude_mcp_marketplace"
                             },
                             {
+                                "caption": "Check / Install PHP & LSP Setup",
+                                "command": "claude_check_lsp_setup"
+                            },
+                            {
                                 "caption": "Swarm Monitor",
                                 "command": "claude_code_swarm_monitor"
                             }
