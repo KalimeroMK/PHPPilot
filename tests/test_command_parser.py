@@ -74,6 +74,57 @@ class CommandParserTest(unittest.TestCase):
         self.assertEqual(cmd.args, "arg1 arg2")
         self.assertEqual(cmd.raw, "/test arg1 arg2")
 
+    def test_provider_and_model_slash_commands_are_builtins(self):
+        for name in ("model", "backend", "claude", "kimi", "gemini", "ollama", "openai", "deepseek"):
+            self.assertTrue(CommandParser.is_builtin(name), f"/{name} should be builtin")
+        self.assertEqual(CommandParser.resolve_backend_alias("ollama"), "openai")
+        self.assertEqual(CommandParser.resolve_backend_alias("gemini"), "gemini")
+        self.assertIsNone(CommandParser.resolve_backend_alias("unknown_xyz"))
+
+
+class SlashCommandExecutionTest(unittest.TestCase):
+    def test_slash_model_switches_session_model_live(self):
+        from unittest.mock import MagicMock
+        from tests.plugin_pkg import load
+
+        cmds_ui = load("commands_ui")
+        cmd_obj = cmds_ui.ClaudeSubmitInputCommand()
+        cmd_obj.view = MagicMock()
+
+        sess = MagicMock()
+        sess.backend = "claude"
+        sess.client = MagicMock()
+        parsed = CommandParser.parse("/model haiku")
+        cmd_obj._handle_command(sess, parsed)
+
+        sess.client.send.assert_called_once_with("set_model", {"model": "haiku"})
+        self.assertEqual(sess.sdk_model, "haiku")
+        sess._update_status_bar.assert_called_once()
+        sess.output.enter_input_mode.assert_called_once()
+
+    def test_slash_provider_creates_or_switches_backend_and_queues_prompt(self):
+        from unittest.mock import MagicMock, patch
+        from tests.plugin_pkg import load, reset_sessions
+
+        reset_sessions()
+        cmds_ui = load("commands_ui")
+        cmd_obj = cmds_ui.ClaudeSubmitInputCommand()
+        cmd_obj.view = MagicMock()
+
+        sess = MagicMock()
+        sess.backend = "claude"
+        sess.window = MagicMock()
+
+        new_sess = MagicMock()
+        new_sess.initialized = False
+        new_sess._queued_prompts = []
+
+        with patch.object(cmds_ui, "create_session", return_value=new_sess) as mock_create:
+            cmd_obj._handle_command(sess, CommandParser.parse("/gemini explain this controller"))
+
+        mock_create.assert_called_once_with(sess.window, backend="gemini")
+        self.assertEqual(new_sess._queued_prompts, ["explain this controller"])
+
 
 if __name__ == "__main__":
     unittest.main()

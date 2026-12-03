@@ -98,8 +98,10 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 |---------|---------------------|----------------------|
 | **Backends** | Claude, Codex, Copilot, DeepSeek | + Kimi CLI, Gemini, Ollama, OpenAI |
 | **Context Tools** | Manual add only | Smart Context, `@codebase` TF-IDF search, `@web` DuckDuckGo, auto-related files |
-| **Laravel context** | — | `@model` with real migration columns, `@routes` across modules, `@module` slices, `@artisan`, `@quality` |
-| **Laravel navigation** | — | Cmd+Click on `<x-component>` and `<livewire:…>` tags |
+| **Laravel context** | — | `@model` with real migration columns, `@routes` across modules, `@module` slices, `@artisan`, `@quality`, `@branch` |
+| **Laravel navigation** | — | Cmd+Click on `<x-component>` and `<livewire:…>` tags, clickable `file:line` & `.../short/path` in chat, tool output folding |
+| **Inline Edit (`Cmd+I`)** | — | In-place editor rewrite with `[✓ Accept]` / `[✕ Reject]` phantom (`Cmd+Enter` / `Esc`) |
+| **Dev Workflows** | — | Slash switcher (`/claude`, `/kimi`, `/gemini`, `/ollama`, `/model`), `Fix Error at Cursor` (`Cmd+Shift+.`), `Review Branch`, `Generate PHP Test` (Pest/PHPUnit) |
 | **MCP Marketplace** | — | 21 curated MCP servers, one-click install |
 | **Skills Marketplace** | — | 27 curated skills (global / per-project) |
 | **Monitoring** | — | Swarm Monitor, Token Usage Graph, Context Gauge |
@@ -113,7 +115,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 815 unit tests, mock Sublime API |
+| **Tests** | Minimal | 842 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 

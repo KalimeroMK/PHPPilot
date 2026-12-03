@@ -49,7 +49,7 @@ class ContextParserTest(unittest.TestCase):
         actions = [item.action for item in menu]
         self.assertEqual(
             actions,
-            ["codebase", "git", "web", "model", "routes", "module", "artisan",
+            ["codebase", "git", "branch", "web", "model", "routes", "module", "artisan",
              "quality", "browse", "file"],
         )
         # the trailing "file" entry comes from the open_files argument
@@ -164,6 +164,9 @@ class ContextMenuHandlerInsertTest(unittest.TestCase):
 
     def test_quality_inserts_its_command(self):
         self.assertEqual(self._pick("@quality", "quality"), ["@quality "])
+
+    def test_branch_inserts_its_command(self):
+        self.assertEqual(self._pick("@branch", "branch"), ["@branch "])
 
     def test_browse_is_not_treated_as_a_command(self):
         inserted = []

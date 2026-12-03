@@ -556,6 +556,32 @@ class SessionQueryMixin:
 
         prompt = re.sub(r'@quality(?:\s+([^\s@]+))?', replace_quality, prompt)
 
+        # @branch [base] -- full branch diff vs base branch + Pint/PHPStan on changed PHP files
+        def replace_branch(match):
+            raw = (match.group(1) or "").strip()
+            root = self.window.folders()[0] if (self.window and self.window.folders()) else None
+            if not root:
+                return raw
+            is_ref = _is_valid_git_ref(root, raw) if raw else False
+            base_arg = raw if is_ref else ""
+            keep = "" if is_ref else raw
+            try:
+                info = collect_branch_review_context(root, base_branch=base_arg)
+                if info and info.get("content"):
+                    self.pending_context.append(ContextItem(
+                        kind="file",
+                        name="@branch {}..{}".format(info.get("base", "base"), info.get("branch", "HEAD")),
+                        content=info["content"],
+                    ))
+                    print("[Claude] @branch: added {} changed file(s)".format(
+                        len(info.get("changed_files") or [])
+                    ))
+            except Exception as e:
+                print("[Claude] @branch error: {}".format(e))
+            return keep
+
+        prompt = re.sub(r'@branch(?:\s+([^\s@]+))?', replace_branch, prompt)
+
         # @file:<path> -- inline file reference
         def replace_file(match):
             path = match.group(1).strip()
@@ -1094,6 +1120,120 @@ def _format_module(info, root=""):
             for field, rule in (it.get("rules") or {}).items():
                 lines.append("      {:24} {}".format(field, rule))
     return "\n".join(lines)
+
+
+def _is_valid_git_ref(root, ref):
+    """Return True if `ref` resolves to an existing commit/branch in `root`."""
+    import subprocess
+    if not ref or ref.startswith("-"):
+        return False
+    try:
+        proc = subprocess.run(
+            ["git", "-C", root, "rev-parse", "--verify", "--quiet", ref],
+            capture_output=True, text=True, timeout=3,
+        )
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def collect_branch_review_context(project_root, base_branch="", settings=None, quality_runner=None):
+    """Collect git diff against `base_branch` (or auto-detected base / HEAD) plus PHP quality checks."""
+    import subprocess
+
+    def _git(*args):
+        proc = subprocess.run(
+            ["git", "-C", project_root] + list(args),
+            capture_output=True, text=True, timeout=10,
+        )
+        return proc.returncode, proc.stdout.strip()
+
+    _, current_branch = _git("rev-parse", "--abbrev-ref", "HEAD")
+    current_branch = current_branch or "HEAD"
+
+    resolved_base = base_branch.strip() if base_branch else ""
+    if not resolved_base:
+        for cand in ("main", "master", "develop", "origin/main", "origin/master"):
+            if cand != current_branch and _is_valid_git_ref(project_root, cand):
+                resolved_base = cand
+                break
+
+    diff_text = ""
+    stat_text = ""
+    changed_files = []
+    label_base = resolved_base or "HEAD"
+
+    if resolved_base:
+        target = "{}...HEAD".format(resolved_base)
+        code_d, diff_text = _git("diff", target)
+        if code_d == 0 and diff_text:
+            _, stat_text = _git("diff", "--stat", target)
+            _, names_out = _git("diff", "--name-only", target)
+            changed_files = [ln.strip() for ln in names_out.splitlines() if ln.strip()]
+
+    if not diff_text:
+        label_base = "working-tree"
+        code_w, diff_text = _git("diff", "HEAD")
+        if code_w == 0 and diff_text:
+            _, stat_text = _git("diff", "--stat", "HEAD")
+            _, names_out = _git("diff", "--name-only", "HEAD")
+            changed_files = [ln.strip() for ln in names_out.splitlines() if ln.strip()]
+        else:
+            _, diff_text = _git("diff", "--staged")
+            if diff_text:
+                _, stat_text = _git("diff", "--stat", "--staged")
+                _, names_out = _git("diff", "--name-only", "--staged")
+                changed_files = [ln.strip() for ln in names_out.splitlines() if ln.strip()]
+
+    if len(diff_text) > MAX_DIFF_LENGTH:
+        diff_text = diff_text[:MAX_DIFF_LENGTH] + "\n\n... [truncated]\n"
+
+    quality_text = ""
+    php_files = [
+        rel for rel in changed_files
+        if rel.endswith(".php") and os.path.isfile(os.path.join(project_root, rel))
+    ]
+    if php_files:
+        try:
+            from . import php_quality
+            effective_settings = settings if settings is not None else {
+                "php_pint": _setting("php_pint", True),
+                "php_phpstan": _setting("php_phpstan", True),
+                "php_pint_command": _setting("php_pint_command"),
+                "php_phpstan_command": _setting("php_phpstan_command"),
+                "php_phpstan_level": _setting("php_phpstan_level"),
+                "php_phpstan_memory_limit": _setting("php_phpstan_memory_limit", "512M"),
+                "php_timeout": _setting("php_timeout", 120),
+            }
+            q_res = php_quality.check(
+                project_root, php_files, settings=effective_settings, runner=quality_runner
+            )
+            quality_text = php_quality.format_report(q_res, project_root)
+        except Exception as e:
+            print("[Claude] branch PHP quality error: {}".format(e))
+
+    parts = [
+        "[branch review] {} vs {} ({} changed file(s))".format(
+            current_branch, label_base, len(changed_files)
+        )
+    ]
+    if stat_text:
+        parts.append(stat_text)
+    if quality_text:
+        parts.append(quality_text)
+    if diff_text:
+        parts.append("```diff\n{}\n```".format(diff_text))
+    else:
+        parts.append("(no changes detected)")
+
+    return {
+        "branch": current_branch,
+        "base": label_base,
+        "changed_files": changed_files,
+        "diff": diff_text,
+        "quality": quality_text,
+        "content": "\n\n".join(parts),
+    }
 
 
 def _looks_like_path(word):

@@ -76,6 +76,13 @@ class ContextParser:
             description="Add git diff (staged or unstaged) to context"
         ))
 
+        # @branch -- branch diff against base + PHP quality report
+        items.append(ContextMenuItem(
+            action="branch",
+            label="@branch",
+            description="Add branch diff vs base + PHP quality report to context"
+        ))
+
         # @web -- DuckDuckGo search
         items.append(ContextMenuItem(
             action="web",

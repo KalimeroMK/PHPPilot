@@ -4,6 +4,18 @@
         "command": "claude_code_query_selection"
     },
     {
+        "caption": "Claude: Inline Edit...",
+        "command": "claude_inline_edit"
+    },
+    {
+        "caption": "Claude: Fix Error at Cursor",
+        "command": "claude_fix_error_at_cursor"
+    },
+    {
+        "caption": "Claude: Generate PHP Test",
+        "command": "claude_generate_php_test"
+    },
+    {
         "caption": "Claude: Attach File...",
         "command": "claude_attach_file"
     }

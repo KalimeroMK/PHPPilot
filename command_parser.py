@@ -22,11 +22,37 @@ class CommandDef:
 class CommandParser:
     """Parses input for /command patterns."""
 
+    BACKEND_ALIASES = {
+        "claude": "claude",
+        "kimi": "kimi",
+        "gemini": "gemini",
+        "ollama": "openai",
+        "openai": "openai",
+        "deepseek": "deepseek",
+        "codex": "codex",
+        "copilot": "copilot",
+    }
+
     BUILTIN_COMMANDS = {
         "clear": "Clear conversation history (local)",
         "compact": "Summarize conversation to reduce context",
         "context": "Show pending context items",
+        "model": "Switch model for current session (/model <id>)",
+        "backend": "Switch or open session on backend (/backend <name>)",
+        "claude": "Switch or open a Claude session (/claude [prompt])",
+        "kimi": "Switch or open a Kimi session (/kimi [prompt])",
+        "gemini": "Switch or open a Gemini session (/gemini [prompt])",
+        "ollama": "Switch or open an Ollama/OpenAI session (/ollama [prompt])",
+        "openai": "Switch or open an OpenAI session (/openai [prompt])",
+        "deepseek": "Switch or open a DeepSeek session (/deepseek [prompt])",
+        "codex": "Switch or open a Codex session (/codex [prompt])",
+        "copilot": "Switch or open a Copilot session (/copilot [prompt])",
     }
+
+    @staticmethod
+    def resolve_backend_alias(name: str) -> Optional[str]:
+        """Resolve a slash backend alias (e.g. 'ollama' -> 'openai')."""
+        return CommandParser.BACKEND_ALIASES.get((name or "").strip().lower())
 
     @staticmethod
     def parse(text: str) -> Optional[SlashCommand]:

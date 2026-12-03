@@ -9,6 +9,36 @@
         ]
     },
     {
+        "keys": ["super+i"],
+        "command": "claude_inline_edit",
+        "context": [
+            { "key": "setting.claude_output", "operator": "not_equal", "operand": true },
+            { "key": "setting.claude_terminal", "operator": "not_equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["super+enter"],
+        "command": "claude_inline_edit_accept",
+        "context": [
+            { "key": "setting.claude_inline_edit_pending", "operator": "equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["escape"],
+        "command": "claude_inline_edit_reject",
+        "context": [
+            { "key": "setting.claude_inline_edit_pending", "operator": "equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["super+shift+."],
+        "command": "claude_fix_error_at_cursor",
+        "context": [
+            { "key": "setting.claude_output", "operator": "not_equal", "operand": true },
+            { "key": "setting.claude_terminal", "operator": "not_equal", "operand": true }
+        ]
+    },
+    {
         "keys": [
             "super+alt+\\"
         ],

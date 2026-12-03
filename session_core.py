@@ -209,6 +209,10 @@ class Session(SessionQueryMixin, SessionPermissionsMixin):
         # rather than below a stale marker.
         if self.resume_id:
             self._show_resume_recap()
+        if self._queued_prompts:
+            queued = self._queued_prompts.pop(0)
+            self.output.exit_input_mode(keep_text=False)
+            self.query(queued)
 
     def _show_resume_recap(self) -> None:
         """Print where this conversation left off, into the resumed tab."""

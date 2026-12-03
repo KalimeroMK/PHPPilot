@@ -4,6 +4,26 @@
         "command": "claude_goto_definition"
     },
     {
+        "caption": "Claude: Inline Edit...",
+        "command": "claude_inline_edit"
+    },
+    {
+        "caption": "Claude: Accept Inline Edit",
+        "command": "claude_inline_edit_accept"
+    },
+    {
+        "caption": "Claude: Reject Inline Edit",
+        "command": "claude_inline_edit_reject"
+    },
+    {
+        "caption": "Claude: Fix Error at Cursor",
+        "command": "claude_fix_error_at_cursor"
+    },
+    {
+        "caption": "Claude: Generate PHP Test",
+        "command": "claude_generate_php_test"
+    },
+    {
         "caption": "Claude: Query",
         "command": "claude_code_query"
     },
@@ -164,6 +184,10 @@
         "command": "claude_open_link"
     },
     {
+        "caption": "Claude: Toggle Tool Output Fold",
+        "command": "claude_toggle_tool_fold"
+    },
+    {
         "caption": "Claude: Sleep Session",
         "command": "claude_sleep_session"
     },
@@ -190,6 +214,10 @@
     {
         "caption": "Claude: Git Status",
         "command": "claude_code_git_status"
+    },
+    {
+        "caption": "Claude: Review Branch",
+        "command": "claude_code_review_branch"
     },
     {
         "caption": "Claude: Add Memory",
