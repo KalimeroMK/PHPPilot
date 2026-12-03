@@ -250,11 +250,17 @@ class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin
                 _opened_new = _terminal is None
                 if _opened_new:
                     def _do_open():
+                        from . import commands_terminal
+                        target_w = None
                         for _w in sublime.windows():
                             if _w.id() == _wid:
-                                _w.run_command("claude_terminal_open", {"tag": _tag})
-                                return
-                        sublime.active_window().run_command("claude_terminal_open", {"tag": _tag})
+                                target_w = _w
+                                break
+                        if target_w is None:
+                            target_w = sublime.active_window()
+                        if target_w:
+                            pv = commands_terminal.panel_view(target_w, create=True)
+                            commands_terminal.start_terminal(target_w, pv)
                     sublime.set_timeout(_do_open, 0)
 
                     _dl = time.time() + 5.0

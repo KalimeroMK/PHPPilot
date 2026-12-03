@@ -181,6 +181,7 @@ class NotificationHandler:
         s = self._s
         usage = params.get("usage", {})
         if usage:
+            s._last_step_usage = usage
             s.context_usage = usage
             s._update_status_bar()
 
@@ -194,7 +195,10 @@ class NotificationHandler:
         dur = params.get("duration_ms", 0) / 1000
         usage = params.get("usage")
         if usage:
-            s.context_usage = usage
+            # ResultMessage.usage sums input/cache tokens across ALL tool steps in the turn
+            # (e.g. 28 steps * 18k = 501k!). Keep _last_step_usage as true context window size!
+            if not getattr(s, "_last_step_usage", None):
+                s.context_usage = usage
             hist_entry = {
                 "q": s.query_count,
                 "t": time.time(),
@@ -207,7 +211,7 @@ class NotificationHandler:
         print(f"[Claude] [{dur:.1f}s, ${cost:.4f}]" if cost else f"[Claude] [{dur:.1f}s]")
         if usage:
             print(f"[Claude] usage: {usage}")
-        s.output.meta(dur, cost, usage=usage)
+        s.output.meta(dur, cost, usage=s.context_usage)
         s._update_status_bar()
 
     def _handle_system(self, params: dict) -> None:
@@ -220,7 +224,13 @@ class NotificationHandler:
                 s.sdk_model = data["model"]
                 s._update_status_bar()
         elif subtype == "compact_boundary":
-            s.context_usage = None
+            meta = data.get("compact_metadata") or {}
+            post_tok = meta.get("post_tokens")
+            s.context_usage = {"input_tokens": int(post_tok)} if post_tok else None
+            s._last_step_usage = s.context_usage
+            s.output.note("\n*Context compacted ({} → {} tokens).*\n".format(
+                meta.get("pre_tokens", "?"), post_tok or "?"
+            ))
             s._update_status_bar()
             s._inject_retain_midquery()
         elif subtype == "task_started":

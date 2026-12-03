@@ -97,6 +97,7 @@ class SessionQueryMixin:
             return
 
         self.working = True
+        self._last_step_usage = None  # Reset per-turn step usage tracker
         self.last_activity = time.time()  # Reset stall watchdog for the new query
         self._stall_warning_shown = False  # Reset 30s "still waiting" hint
         self.query_count += 1
@@ -795,6 +796,9 @@ class SessionQueryMixin:
             self.output.interrupted()
         else:
             self._status("ready")
+            if self.output.current and self.output.current.working:
+                self.output.current.working = False
+                self.output._render_current()
 
         self.output.set_name(self.name or "Claude")
         self.output.clear_all_permissions()

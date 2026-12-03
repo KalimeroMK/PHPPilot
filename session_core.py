@@ -57,7 +57,8 @@ class Session(SessionQueryMixin, SessionPermissionsMixin):
         self.sdk_model: Optional[str] = None  # Model from SDK SystemMessage init
         self.total_cost: float = 0.0
         self.query_count: int = 0
-        self.context_usage: Optional[Dict] = None  # Latest usage/context stats
+        self.context_usage: Optional[Dict] = None  # Latest per-step context window stats
+        self._last_step_usage: Optional[Dict] = None  # Latest AssistantMessage step usage within current turn
         self.tags: List[str] = []  # Session tags for organization
         self._usage_history: List[Dict] = []  # Per-query token usage history
         # Pending context for next query

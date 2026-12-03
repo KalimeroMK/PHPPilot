@@ -789,6 +789,7 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         result_sent = False
 
         async def run_query():
+            nonlocal result_sent
             if images:
                 # Build multimodal content
                 content = self._build_content_with_images(prompt, images)
@@ -802,6 +803,7 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                 await self.client.query(message_stream())
             else:
                 await self.client.query(prompt)
+            is_compact_cmd = isinstance(prompt, str) and prompt.strip().startswith("/compact")
             turn_done = False
             async for message in self.client.receive_messages():
                 # Track background tasks
@@ -816,12 +818,21 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                         self._pending_bg_tasks.add(data.get("task_id", ""))
                     elif message.subtype == "task_notification":
                         self._pending_bg_tasks.discard(data.get("task_id", ""))
+                    elif message.subtype == "error":
+                        err_txt = data.get("message", "CLI error")
+                        send_result(id, {"error": {"message": err_txt}})
+                        result_sent = True
+                        break
                 if not turn_done:
                     if self.interrupted and not isinstance(message, ResultMessage):
                         continue
                     await self.emit_message(message)
+                    if is_compact_cmd and isinstance(message, SystemMessage) and message.subtype == "compact_boundary":
+                        send_result(id, {"status": "complete"})
+                        result_sent = True
+                        turn_done = True
+                        break
                     if isinstance(message, ResultMessage):
-                        nonlocal result_sent
                         status = "interrupted" if self.interrupted else "complete"
                         send_result(id, {"status": status})
                         result_sent = True

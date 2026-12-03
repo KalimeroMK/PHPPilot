@@ -135,6 +135,7 @@ class ClaudeSDKClient:
     def __init__(self, options: ClaudeAgentOptions):
         self.options = options
         self._session_id: Optional[str] = options.resume
+        self._has_started_once: bool = bool(options.resume)
         self._message_queue: asyncio.Queue[Any] = asyncio.Queue()
         self._reader_task: Optional[asyncio.Task] = None
         self._proc: Optional[asyncio.subprocess.Process] = None
@@ -274,7 +275,7 @@ class ClaudeSDKClient:
         if self.options.sandbox:
             cmd.extend(["--settings", json.dumps({"sandbox": self.options.sandbox})])
 
-        if self.options.resume:
+        if self.options.resume or self._has_started_once:
             cmd.append(f"--resume={self._session_id}")
         elif self._session_id:
             cmd.append(f"--session-id={self._session_id}")
@@ -461,12 +462,14 @@ class ClaudeSDKClient:
                     break
                 chunk = await self._proc.stdout.read(65536)
                 if not chunk:
+                    rc = None
                     if self._proc:
                         try:
                             await asyncio.wait_for(self._proc.wait(), timeout=1.0)
                         except Exception:
                             pass
-                        self._log(f"stdout EOF, returncode={self._proc.returncode}")
+                        rc = self._proc.returncode
+                        self._log(f"stdout EOF, returncode={rc}")
                     # Process any remaining data in buffer
                     if buffer.strip():
                         try:
@@ -476,6 +479,18 @@ class ClaudeSDKClient:
                                 await self._message_queue.put(msg)
                         except json.JSONDecodeError:
                             pass
+                    if rc not in (0, None) and not self._interrupted:
+                        err_tail = f"claude CLI exited with code {rc}"
+                        try:
+                            stderr_path = os.path.join(self._rt_dir, f"claude_cli_stderr_{self._session_id}.log")
+                            if os.path.isfile(stderr_path):
+                                with open(stderr_path, "r", encoding="utf-8", errors="replace") as sf:
+                                    lines = [ln.strip() for ln in sf.read().splitlines() if ln.strip()]
+                                if lines:
+                                    err_tail = lines[-1]
+                        except Exception:
+                            pass
+                        await self._message_queue.put(SystemMessage("error", {"message": err_tail}))
                     break
                 buffer += chunk
                 while b"\n" in buffer:
@@ -522,47 +537,62 @@ class ClaudeSDKClient:
 
         if etype == "system":
             subtype = data.get("subtype", "")
-            # Capture session_id from init
-            if subtype == "init" and data.get("session_id"):
-                self._session_id = data["session_id"]
+            if subtype == "init":
+                self._has_started_once = True
+                if data.get("session_id"):
+                    self._session_id = data["session_id"]
             return SystemMessage(subtype, data)
 
         if etype == "stream_event":
             return StreamEvent(data.get("event", {}))
 
         if etype == "assistant":
-            msg = data.get("message", {})
+            msg = data.get("message") if isinstance(data.get("message"), dict) else {}
+            raw_content = msg.get("content", [])
             content = []
-            for block in msg.get("content", []):
-                btype = block.get("type")
-                if btype == "text":
-                    content.append(TextBlock(text=block.get("text", "")))
-                elif btype == "thinking":
-                    content.append(ThinkingBlock(thinking=block.get("thinking", "")))
-                elif btype == "tool_use":
-                    content.append(ToolUseBlock(
-                        id=block.get("id", ""),
-                        name=block.get("name", ""),
-                        input=block.get("input", {}),
-                    ))
+            if isinstance(raw_content, str):
+                if raw_content:
+                    content.append(TextBlock(text=raw_content))
+            elif isinstance(raw_content, list):
+                for block in raw_content:
+                    if isinstance(block, str):
+                        content.append(TextBlock(text=block))
+                        continue
+                    if not isinstance(block, dict):
+                        continue
+                    btype = block.get("type")
+                    if btype == "text":
+                        content.append(TextBlock(text=block.get("text", "")))
+                    elif btype == "thinking":
+                        content.append(ThinkingBlock(thinking=block.get("thinking", "")))
+                    elif btype == "tool_use":
+                        content.append(ToolUseBlock(
+                            id=block.get("id", ""),
+                            name=block.get("name", ""),
+                            input=block.get("input", {}),
+                        ))
             usage = msg.get("usage")
             return AssistantMessage(content=content, usage=usage)
 
         if etype == "user":
-            msg = data.get("message", {})
+            msg = data.get("message") if isinstance(data.get("message"), dict) else {}
+            raw_content = msg.get("content", [])
             content = []
-            for block in msg.get("content", []):
-                btype = block.get("type")
-                if btype == "tool_result":
-                    content.append(ToolResultBlock(
-                        tool_use_id=block.get("tool_use_id", ""),
-                        content=block.get("content"),
-                        is_error=block.get("is_error", False),
-                    ))
+            if isinstance(raw_content, list):
+                for block in raw_content:
+                    if not isinstance(block, dict):
+                        continue
+                    btype = block.get("type")
+                    if btype == "tool_result":
+                        content.append(ToolResultBlock(
+                            tool_use_id=block.get("tool_use_id", ""),
+                            content=block.get("content"),
+                            is_error=block.get("is_error", False),
+                        ))
             return UserMessage(content=content)
 
         if etype == "result":
-            # Update session_id from result if present
+            self._has_started_once = True
             if data.get("session_id"):
                 self._session_id = data["session_id"]
             return ResultMessage(

@@ -312,15 +312,17 @@ class MCPSessionAndTerminalHandlersMixin:
             for t in Terminal.list_all():
                 if getattr(t, "index", None) == index:
                     return t.tag
-        if target_id:
-            return "claude-agent-{}".format(target_id)
+        if index is not None:
+            from .terminal.terminal import Terminal
+            t = Terminal.from_index(int(index))
+            if t and t.tag:
+                return t.tag
         if tag:
-            return tag
-        window = self._get_window()
-        active_view_id = window.settings().get(ACTIVE_VIEW_SETTING) if window else None
-        if active_view_id and active_view_id in sublime._claude_sessions:
-            return "claude-agent-{}".format(active_view_id)
-        return "claude-agent-{}".format(window.id() if window else 0)
+            from .terminal.terminal import Terminal
+            if Terminal.from_tag(tag):
+                return tag
+        # Default agent terminal runs in the silent background panel instead of opening Group 0 tabs
+        return "claude-panel"
 
     def _terminal_list(self) -> list:
         from .terminal.terminal import Terminal
@@ -350,10 +352,12 @@ class MCPSessionAndTerminalHandlersMixin:
         window = self._get_window()
         if not wait or wait <= 0:
             from .terminal.terminal import Terminal
+            from . import commands_terminal
             t = Terminal.from_tag(tag)
             if not t:
                 if window:
-                    window.run_command("claude_terminal_open", {"tag": tag})
+                    pv = commands_terminal.panel_view(window, create=True)
+                    commands_terminal.start_terminal(window, pv)
                 return {"sent": False, "info": "Terminal opening, retry in a moment"}
             t.send_string(cmd)
             return {"sent": True, "tag": tag}
