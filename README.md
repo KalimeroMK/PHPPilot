@@ -127,7 +127,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Slash Backend & Model Switcher** | Switch providers or models straight from `◎` input: `/claude`, `/kimi`, `/gemini`, `/ollama`, `/openai`, `/codex`, `/copilot`, `/deepseek`, `/backend <name>`, `/model <id>` |
 | **Fix Error at Cursor (`Cmd+Shift+.`)** | Reads LSP diagnostics at/near the cursor (falling back to PHPStan for `.php`) and sends a surgical root-cause fix prompt |
 | **Generate PHP Test** | Detects Pest vs PHPUnit from `composer.json`, computes `Unit` vs `Feature` target path, attaches Laravel model schema when applicable, and generates + runs the test |
-| **Branch Review (`@branch`)** | Collects `git diff` against the base branch (or working tree) plus Pint/PHPStan findings on changed PHP files; paired with `Claude: Review Branch` |
+| **Branch Review (`@branch`)** | Collects `git diff` against the base branch (or working tree) plus Pint/PHPStan findings on changed PHP files; paired with `PHPPilot: Review Branch` |
 | **Clickable Paths & Tool Folding** | `Cmd+Click` opens project-relative, `#L35`, and shortened `.../file.php:line` references in the code pane, or folds/unfolds tool output blocks |
 | **Context Window Gauge** | Visual 10-segment bar in the status bar showing context usage percentage with color coding (🟢🟡🔴) |
 | **Auto-Compact Context** | Automatically sends `/compact` when context exceeds a threshold (default 70%) — prevents empty responses from context overflow |
@@ -135,10 +135,10 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Session Tags** | Label sessions with comma-separated tags (e.g. `bugfix, refactor`) — shown in status bar and persisted across restarts |
 | **Attach File / Image** | Single command (`Cmd+Shift+F`) for attaching any file or image to context — auto-detects file type and sends images as binary |
 | **Drag & Drop** | Drop files or images directly onto the output view — automatically added to context |
-| **Token Usage Graph** | `Claude: Show Usage Graph` — ASCII bar chart of token usage per query, 100-query history persisted |
-| **Agent Swarm Monitor** | `Claude: Swarm Monitor` — dashboard showing all active sessions, subsessions, statuses, and costs |
-| **MCP Marketplace** | `Claude: MCP Marketplace` — browse and install 21 curated MCP servers with one-click auto-install |
-| **Skills Marketplace** | `Claude: Skills Marketplace` — browse and install 27 curated skills (global or per-project). Skills inject into `~/.claude/CLAUDE.md` or `./CLAUDE.md` |
+| **Token Usage Graph** | `PHPPilot: Show Usage Graph` — ASCII bar chart of token usage per query, 100-query history persisted |
+| **Agent Swarm Monitor** | `PHPPilot: Swarm Monitor` — dashboard showing all active sessions, subsessions, statuses, and costs |
+| **MCP Marketplace** | `PHPPilot: MCP Marketplace` — browse and install 21 curated MCP servers with one-click auto-install |
+| **Skills Marketplace** | `PHPPilot: Skills Marketplace` — browse and install 27 curated skills (global or per-project). Skills inject into `~/.claude/CLAUDE.md` or `./CLAUDE.md` |
 | **Undo Last Edit** | One-click undo of the most recent Write/Edit file change |
 | **Smart Context** | Auto-adds current scope, git-modified files, relevant open files, and symbol definitions to queries — with caching and `.gitignore` filtering |
 | **Persistent Memory** | AI remembers facts, preferences, and decisions across sessions via `.claude/memory.json` |
@@ -293,7 +293,7 @@ You can also force a backend with `"default_backend": "claude" | "kimi" | "gemin
 
 ### Commands
 
-All commands available via Command Palette (`Cmd+Shift+P`): type "Claude"
+All commands available via Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`): type **"PHPPilot"**
 
 | Command | Keybinding | Description |
 |---------|------------|-------------|
@@ -391,7 +391,7 @@ For Write/Edit tools, the permission block shows a **diff preview** so you can s
 
 ### Attach File / Image
 
-**`Claude: Attach File...`** (`Cmd+Shift+F`) — attach any file to the current session:
+**`PHPPilot: Attach File...`** (`Cmd+Shift+F`) — attach any file to the current session:
 - **Images** (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`) → sent as binary context with correct MIME type
 - **Regular files** → sent as text content
 - Uses native macOS file picker (or input panel on other platforms)
@@ -404,28 +404,32 @@ Drop files directly onto the **Claude output view**:
 
 ### Menu
 
-Tools > Claude Code
+Tools > PHPPilot
 
 ### Context Menu
 
 Right-click in any editor buffer for quick access to:
-- **Ask Claude** — query about the current selection
-- **Claude: Inline Edit...** — rewrite selection/line in-place (`Cmd+I` / `Ctrl+I`)
-- **Claude: Fix Error at Cursor** — fix the LSP or PHPStan error on the current line (`Cmd+Shift+.`)
-- **Claude: Generate PHP Test** — generate and run a Pest/PHPUnit test for the active PHP class
-- **Claude: Attach File...** — attach a file or image to session context
-
-[↑ Back to Top](#table-of-contents)
+- **PHPPilot: Ask AI** — query about the current selection (or current line)
+- **PHPPilot: Inline Edit...** — rewrite selection/line in-place (`Cmd+I` / `Ctrl+I`)
+- **PHPPilot** submenu:
+  - **Smart Actions (Alt+Enter)** — unified LSP quick-fixes + AI actions
+  - **Fix Error at Cursor** — fix the LSP or PHPStan error on the current line (`Cmd+Shift+.`)
+  - **Format PHP File (Pint / PHP-CS-Fixer)** — format with project config
+  - **Jump Between Source and Test** — toggle PHP class ↔ test (`Cmd+Alt+T`)
+  - **Run PHP Test at Cursor** — run single test method in terminal (`Cmd+Shift+Y`)
+  - **Run PHP in App (Tinker / Console)** — evaluate PHP in booted app (`Cmd+Shift+E`)
+  - **Generate PHP Test** — generate and run a Pest/PHPUnit test for the active PHP class
+  - **Attach File...** — attach a file or image to session context
 
 ---
 
 ## Settings
 
-`Preferences > Package Settings > Claude Code > Settings`
+`Preferences > Package Settings > PHPPilot > Settings`
 
 ### Choosing the model
 
-`Cmd+Shift+P` → **Claude: Settings** opens the settings file next to the
+`Cmd+Shift+P` → **PHPPilot: Settings** opens the settings file next to the
 defaults. Which model a new session asks for is resolved most-specific-first:
 
 ```
@@ -439,8 +443,8 @@ default_models[backend]   >   default_model   >   built-in fallback
 }
 ```
 
-To change it without editing the file: **Claude: Select Model** switches the
-running session, **Claude: Set Default Model** persists the choice. The status
+To change it without editing the file: **PHPPilot: Select Model** switches the
+running session, **PHPPilot: Set Default Model** persists the choice. The status
 bar shows the model in use.
 
 `anthropic_model` still works as a claude-only alias for `default_model`.
@@ -689,7 +693,7 @@ multi-cursor) is untouched.
 If you already have this in `Packages/User/Default (OSX).sublime-mousemap`,
 delete it — `User` outranks package mousemaps and would shadow this one.
 
-`super+click` runs `claude_goto_definition`, which resolves **Laravel, Symfony, and Yii2/Yii3** helper strings, tags, and template references itself and hands off to the language server for everything else. `super+alt+b` (`ctrl+alt+b` on Linux/Windows) and `Claude: Go to Definition (Laravel/Yii aware)` do the same across `.php`, `.blade.php`, and `.twig` files.
+`super+click` runs `claude_goto_definition`, which resolves **Laravel, Symfony, and Yii2/Yii3** helper strings, tags, and template references itself and hands off to the language server for everything else. `super+alt+b` (`ctrl+alt+b` on Linux/Windows) and `PHPPilot: Go to Definition (Laravel/Yii aware)` do the same across `.php`, `.blade.php`, and `.twig` files.
 
 | Framework | You click | It opens |
 |---|---|---|
@@ -725,12 +729,12 @@ Designed to replace heavy PhpStorm workflows on ~250 MB RAM alongside `LSP-intel
 
 | Shortcut (macOS / Linux & Win) | Command | What it does |
 |---|---|---|
-| `Alt+Enter` | `Claude: Smart Actions` | Combines Intelephense LSP quick-fixes (auto-import `use`, implement methods, etc.) with AI Fix, Inline Edit, Source↔Test jump, and Test Runner in one popup |
-| `Cmd+I` / `Ctrl+I` | `Claude: Inline Edit...` | Rewrites selected code or current line in-place with indentation alignment and `[✓ Accept ⌘↵]` / `[✕ Reject Esc]` phantom |
-| `Cmd+Shift+.` / `Ctrl+Shift+.` | `Claude: Fix Error at Cursor` | Reads the LSP diagnostic at/near cursor (falling back to PHPStan on `.php`) and sends a surgical root-cause fix prompt |
-| `Cmd+Alt+T` / `Ctrl+Alt+T` | `Claude: Jump Between Source and Test` | Jumps both ways between a PHP class and its Pest, PHPUnit, Symfony `tests/`, or Yii Codeception `Cest`/`Unit` test (offers to generate if missing) |
-| `Cmd+Shift+Y` / `Ctrl+Shift+Y` | `Claude: Run PHP Test at Cursor` | Extracts the exact Pest `it()`/`test()`, PHPUnit `test*`/`#[Test]`, or Codeception method under cursor and runs it with `--filter` in the embedded PTY terminal |
-| `Cmd+Shift+E` / `Ctrl+Shift+E` | `Claude: Run PHP in App (Tinker / Console)` | Evaluates selected PHP (or `Claude: Open PHP Scratchpad`) inside the booted Laravel (`artisan tinker`), Symfony (`App\Kernel` + `$container`), or Yii (`Application`) container and renders JSON output in an inline phantom |
+| `Alt+Enter` | `PHPPilot: Smart Actions` | Combines Intelephense LSP quick-fixes (auto-import `use`, implement methods, etc.) with AI Fix, Inline Edit, Source↔Test jump, and Test Runner in one popup |
+| `Cmd+I` / `Ctrl+I` | `PHPPilot: Inline Edit...` | Rewrites selected code or current line in-place with indentation alignment and `[✓ Accept ⌘↵]` / `[✕ Reject Esc]` phantom |
+| `Cmd+Shift+.` / `Ctrl+Shift+.` | `PHPPilot: Fix Error at Cursor` | Reads the LSP diagnostic at/near cursor (falling back to PHPStan on `.php`) and sends a surgical root-cause fix prompt |
+| `Cmd+Alt+T` / `Ctrl+Alt+T` | `PHPPilot: Jump Between Source and Test` | Jumps both ways between a PHP class and its Pest, PHPUnit, Symfony `tests/`, or Yii Codeception `Cest`/`Unit` test (offers to generate if missing) |
+| `Cmd+Shift+Y` / `Ctrl+Shift+Y` | `PHPPilot: Run PHP Test at Cursor` | Extracts the exact Pest `it()`/`test()`, PHPUnit `test*`/`#[Test]`, or Codeception method under cursor and runs it with `--filter` in the embedded PTY terminal |
+| `Cmd+Shift+E` / `Ctrl+Shift+E` | `PHPPilot: Run PHP in App (Tinker / Console)` | Evaluates selected PHP (or `PHPPilot: Open PHP Scratchpad`) inside the booted Laravel (`artisan tinker`), Symfony (`App\Kernel` + `$container`), or Yii (`Application`) container and renders JSON output in an inline phantom |
 
 ### `@model` and `@routes`
 
@@ -902,7 +906,7 @@ Disable by removing the `_add_related_files` call in `session.py` if you prefer 
 
 ## Voice Input
 
-**`Claude: Voice Input`** (`Cmd+Shift+R`) — speak instead of typing (macOS only):
+**`PHPPilot: Voice Input`** (`Cmd+Shift+R`) — speak instead of typing (macOS only):
 
 1. Press `Cmd+Shift+R` to start recording
 2. Speak your prompt
@@ -929,10 +933,10 @@ A full embedded PTY terminal inside Sublime Text — shared between you and the 
 
 | Keybinding | Action |
 |-----------|--------|
-| `Cmd+Shift+P` → "Claude: Open Terminal" | Open a new terminal tab |
+| `Cmd+Shift+P` → "PHPPilot: Open Terminal" | Open a new terminal tab |
 | ``Ctrl+` `` | Toggle the terminal panel |
 | ``Ctrl+Shift+` `` | Send a command to the panel without focusing it |
-| `Cmd+Shift+P` → "Claude: Restart Terminal" | Kill the panel's shell and start a fresh one |
+| `Cmd+Shift+P` → "PHPPilot: Restart Terminal" | Kill the panel's shell and start a fresh one |
 
 The panel and the tabs run the same emulator, so `clear`, progress bars, colour
 and TUI programs behave identically in both. The panel keeps its shell and
@@ -984,7 +988,7 @@ Sessions are automatically saved and can be resumed later. Each session tracks:
 
 **Multiple sessions per window** - Each "New Session" creates a separate output view. Switch between them like normal tabs.
 
-Use **Claude: Resume Session...** to pick and continue a previous conversation.
+Use **PHPPilot: Resume Session...** to pick and continue a previous conversation.
 
 After Sublime restarts, orphaned output views are registered as sleeping sessions. Press Enter or use **Wake Session** to reconnect.
 
@@ -1014,14 +1018,14 @@ You rarely need to manually restart — the agent just keeps working.
 ### Session Tags
 
 Tag sessions for organization:
-1. **Claude: Tag Session...** — enter comma-separated tags
+1. **PHPPilot: Tag Session...** — enter comma-separated tags
 2. Tags appear in status bar as `[tag1,tag2]`
 3. Tags are persisted in `~/.claude-sublime/sessions.json` and restored on reconnect
 
 ### Session Bookmarks
 
 Star sessions to keep them at the top of the resume/switch panels:
-1. **Claude: Switch Session...**
+1. **PHPPilot: Switch Session...**
 2. Select **☆ Star Session** (or **★ Unstar Session** if already starred)
 3. Starred sessions show a `★` prefix and float above unstarred ones
 
@@ -1029,7 +1033,7 @@ Bookmarks are persisted per-project in `.claude/bookmarks.json`.
 
 ### Token Usage Graph
 
-**Claude: Show Usage Graph** displays an ASCII bar chart of token usage per query:
+**PHPPilot: Show Usage Graph** displays an ASCII bar chart of token usage per query:
 ```
 Q  1: in [██████░░░░░░░░░░░░░░] 5,000
       out [▓░░░░░░░░░░░░░░░░░░░] 1,200
@@ -1044,7 +1048,7 @@ Tracks up to 100 queries per session, persisted across restarts.
 
 ### Persistent Memory
 
-**Claude: Add Memory** — save facts, preferences, and decisions that AI remembers across sessions:
+**PHPPilot: Add Memory** — save facts, preferences, and decisions that AI remembers across sessions:
 
 ```bash
 # Saved automatically in .claude/memory.json (project-level)
@@ -1092,7 +1096,7 @@ When the AI uses **Write** or **Edit** tools:
 1. **Before execution** — the permission block shows a diff preview of the proposed changes
 2. **After execution** — the completed tool line shows the actual unified diff with an `[Undo]` button
 3. **Hover over `[Undo]`** — shows a popup with a link to revert the file to its original state
-4. **Command Palette** — `Claude: Undo Last Edit` to undo the most recent file change
+4. **Command Palette** — `PHPPilot: Undo Last Edit` to undo the most recent file change
 
 Diffs are computed from the actual file snapshot taken before execution, so undo is accurate even for multiple consecutive edits.
 
@@ -1120,7 +1124,7 @@ Claude: ready, effort:high, sonnet.4.5, ctx:45k, 🟡 ████████�
 
 ### Agent Swarm Monitor
 
-**`Claude: Swarm Monitor`** — dashboard showing all active sessions in the current window:
+**`PHPPilot: Swarm Monitor`** — dashboard showing all active sessions in the current window:
 
 | Status | Name | Backend | Queries | Cost | Parent | Tags |
 |--------|------|---------|---------|------|--------|------|
@@ -1134,7 +1138,7 @@ Claude: ready, effort:high, sonnet.4.5, ctx:45k, 🟡 ████████�
 
 ### Skills Marketplace
 
-**`Claude: Skills Marketplace`** — browse and install 27 curated skills with one click:
+**`PHPPilot: Skills Marketplace`** — browse and install 27 curated skills with one click:
 
 - **TDD Workflow** — RED-GREEN-REFACTOR with 80%+ coverage and git checkpoints
 - **Security Review** — OWASP-aligned checklist (secrets, XSS, SQL injection, auth, rate limiting)
@@ -1153,11 +1157,11 @@ Claude: ready, effort:high, sonnet.4.5, ctx:45k, 🟡 ████████�
 2. Choose scope: 🌍 **Global** (all projects → `~/.claude/CLAUDE.md`) or 📁 **Project** (current project → `./CLAUDE.md`)
 3. Skills are injected between `<!-- [Claude Sublime Skills] START/END -->` markers
 4. User content is preserved — only the managed section is updated
-5. Additional commands: `Claude: List Active Skills`, `Claude: Disable All Skills`
+5. Additional commands: `PHPPilot: List Active Skills`, `PHPPilot: Disable All Skills`
 
 ### MCP Marketplace
 
-**`Claude: MCP Marketplace`** — browse and install MCP servers with one click:
+**`PHPPilot: MCP Marketplace`** — browse and install MCP servers with one click:
 
 Available servers (21 curated):
 - **Web Fetch** — fetch any web page for context
@@ -1577,8 +1581,8 @@ Find your Python path with: `which python3.12` (or `pyenv which python`)
 ### Session stuck / Enter doesn't work
 
 Usually means the input mode state got corrupted. Try:
-1. `Cmd+Shift+P` → "Claude: Reset Input Mode"
-2. If that fails, `Claude: Restart Session` (keeps conversation history)
+1. `Cmd+Shift+P` → "PHPPilot: Reset Input Mode"
+2. If that fails, `PHPPilot: Restart Session` (keeps conversation history)
 3. If Sublime froze entirely, check Console (`View > Show Console`) for `plugin_host` errors
 
 ### Enter inserts a newline instead of accepting a completion
@@ -1668,7 +1672,7 @@ Most popular schemes (Monokai, Mariana, One Dark) support these out of the box.
 
 1. Backup your sessions: `cp .sessions.json ~/.claude-sublime/sessions.json` (or let the plugin auto-migrate `.sessions.json` on first start)
 2. Remove the old plugin: `rm -rf "Packages/sublime-claude"`
-3. Install this version: `git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode`
+3. Install PHPPilot: `curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash` (or `git clone https://github.com/KalimeroMK/sublime-claude PHPPilot`)
 4. Copy your API keys from old settings to new settings file
 
 ### Can I use this without Claude API?
@@ -1688,7 +1692,7 @@ Yes. Set up Ollama (free, local) or DeepSeek (cheaper than Claude):
 2. Check Console (`View > Show Console`) for errors from the panel's shell
 3. The terminal uses `ptyprocess` — macOS/Linux only (Windows PTY support is limited)
 4. ANSI is interpreted by a `pyte` screen, not stripped, so colour and TUI apps
-   render. If a program still looks wrong, `Claude: Restart Terminal` gives it a
+   render. If a program still looks wrong, `PHPPilot: Restart Terminal` gives it a
    fresh screen
 
 ### "Session lock" or queries stalling for 120s
@@ -1697,7 +1701,7 @@ This was fixed by the persistent CLI architecture. If you still see stalls:
 1. Check stderr logs: `tail -f /tmp/sublime-claude-$(id -u)/claude_cli_stderr_*.log`
 2. Check if the `claude` CLI process is alive: `ps aux | grep claude`
 3. The bridge heartbeat (15s) will auto-restart after 300s of no activity
-4. Manually restart: `Claude: Restart Session`
+4. Manually restart: `PHPPilot: Restart Session`
 
 ### Debug logs
 
