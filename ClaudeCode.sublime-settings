@@ -154,6 +154,11 @@
     // Seconds before an artisan / console / REPL call is given up on.
     "artisan_timeout": 20,
 
+    // Automatically format saved .php files with the project's Pint or
+    // PHP-CS-Fixer configuration (debounced safely when save_on_modified is on).
+    "php_format_on_save": true,
+    "php_format_timeout": 15,
+
     // @quality and @branch run whichever of these the project configures
     // (pint.json, .php-cs-fixer*.php, phpstan.neon*, psalm.xml*).
     "php_pint": true,

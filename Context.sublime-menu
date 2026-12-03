@@ -16,6 +16,10 @@
         "command": "claude_php_smart_actions"
     },
     {
+        "caption": "Claude: Format PHP File (Pint / PHP-CS-Fixer)",
+        "command": "claude_format_php_file"
+    },
+    {
         "caption": "Claude: Jump Between Source and Test",
         "command": "claude_jump_source_test"
     },
