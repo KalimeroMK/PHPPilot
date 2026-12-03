@@ -803,7 +803,6 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                 await self.client.query(message_stream())
             else:
                 await self.client.query(prompt)
-            is_compact_cmd = isinstance(prompt, str) and prompt.strip().startswith("/compact")
             turn_done = False
             async for message in self.client.receive_messages():
                 # Track background tasks
@@ -827,11 +826,6 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                     if self.interrupted and not isinstance(message, ResultMessage):
                         continue
                     await self.emit_message(message)
-                    if is_compact_cmd and isinstance(message, SystemMessage) and message.subtype == "compact_boundary":
-                        send_result(id, {"status": "complete"})
-                        result_sent = True
-                        turn_done = True
-                        break
                     if isinstance(message, ResultMessage):
                         status = "interrupted" if self.interrupted else "complete"
                         send_result(id, {"status": status})
