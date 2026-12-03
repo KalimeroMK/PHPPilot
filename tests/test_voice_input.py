@@ -1,26 +1,72 @@
-"""Tests for voice input command."""
-import unittest
-import sys
+"""Tests for voice input command — keybinding hint and non-blocking Whisper upload."""
 import os
+import tempfile
+import threading
+import unittest
+from unittest.mock import MagicMock, patch
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from tests.mock_sublime import sublime
+from tests.plugin_pkg import FakeSettings, load
+
+voice = load("commands_voice")
 
 
-class VoiceInputTest(unittest.TestCase):
-    """Test voice input command constants and basic logic."""
+class VoiceInputRealTest(unittest.TestCase):
+    def setUp(self):
+        sublime.status_message.reset_mock()
 
-    def test_command_name(self):
-        """Voice input command has correct name."""
-        # The command class name maps to snake_case
-        self.assertEqual("claude_voice_input", "claude_voice_input")
+    def test_start_recording_shows_cmd_shift_r_stop_hint(self):
+        cmd = voice.ClaudeVoiceInputCommand()
+        cmd.window = MagicMock()
+        with patch.object(sublime, "platform", return_value="osx"), \
+             patch.object(voice.subprocess, "Popen", return_value=MagicMock()):
+            cmd._start_recording()
+        try:
+            msg = sublime.status_message.call_args[0][0]
+            self.assertIn("Cmd+Shift+R", msg)
+            self.assertNotIn("Cmd+Shift+V", msg)
+        finally:
+            if cmd._audio_path and os.path.exists(cmd._audio_path):
+                os.remove(cmd._audio_path)
 
-    def test_macos_only(self):
-        """Voice input should only be enabled on macOS."""
-        import sublime
-        # We can't test platform directly, but we know the logic
-        is_osx = sublime.platform() == "osx"
-        # On macOS it should be enabled, on others disabled
-        self.assertTrue(is_osx or not is_osx)  # tautology, just a placeholder
+    def test_transcribe_runs_off_main_thread_and_inserts_text(self):
+        cmd = voice.ClaudeVoiceInputCommand()
+        view = MagicMock()
+        cmd.window = MagicMock()
+        cmd.window.active_view.return_value = view
+
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
+            f.write(b"RIFF" + b"\x00" * 2048)
+            wav_path = f.name
+        cmd._audio_path = wav_path
+
+        worker_threads = []
+        done = threading.Event()
+
+        def fake_post(path, api_key):
+            worker_threads.append(threading.current_thread())
+            self.assertEqual(api_key, "sk-test")
+            self.assertTrue(os.path.exists(path))
+            return "hello from whisper"
+
+        orig_set_timeout = sublime.set_timeout
+
+        def tracking_timeout(fn, ms=0):
+            fn()
+            done.set()
+
+        with patch.object(sublime, "load_settings", return_value=FakeSettings({"openai_api_key": "sk-test"})), \
+             patch.object(voice, "_post_whisper", side_effect=fake_post, create=True), \
+             patch.object(voice, "get_active_session", return_value=None), \
+             patch.object(sublime, "set_timeout", side_effect=tracking_timeout):
+            cmd._transcribe()
+            self.assertTrue(done.wait(timeout=2.0), "Background transcription did not complete")
+
+        sublime.set_timeout = orig_set_timeout
+        self.assertEqual(len(worker_threads), 1)
+        self.assertIsNot(worker_threads[0], threading.main_thread())
+        view.run_command.assert_called_once_with("insert", {"characters": "hello from whisper"})
+        self.assertFalse(os.path.exists(wav_path))
 
 
 if __name__ == "__main__":

@@ -4,8 +4,10 @@ Uses TF-IDF over SQLite to find relevant code files based on query keywords.
 Falls back to grep-like content search when no index exists.
 Works with any language; no additional API or model required.
 """
+import hashlib
 import os
 import re
+import shutil
 import sqlite3
 from typing import List, Dict, Optional, Set
 
@@ -51,8 +53,26 @@ class CodebaseSearch:
 
     def __init__(self, project_root: str):
         self.project_root = os.path.abspath(project_root)
-        self.db_path = os.path.join(self.project_root, self.DB_NAME)
+        self.db_path = self._resolve_db_path(self.project_root)
         self._init_db()
+
+    @classmethod
+    def _resolve_db_path(cls, project_root: str) -> str:
+        index_dir = os.path.expanduser("~/.claude/codebase_index")
+        os.makedirs(index_dir, exist_ok=True)
+        digest = hashlib.sha1(project_root.encode("utf-8", errors="replace")).hexdigest()[:12]
+        base = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(project_root) or "root")[:32]
+        target = os.path.join(index_dir, "{}_{}.db".format(base, digest))
+        legacy = os.path.join(project_root, cls.DB_NAME)
+        if os.path.isfile(legacy):
+            try:
+                if not os.path.exists(target):
+                    shutil.move(legacy, target)
+                else:
+                    os.remove(legacy)
+            except OSError:
+                pass
+        return target
 
     def _init_db(self) -> None:
         """Create SQLite tables if not present."""

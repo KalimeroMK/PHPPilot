@@ -18,7 +18,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from settings import load_project_settings
 from logger import get_bridge_logger, ContextLogger
 
-from permissions import parse_permission_pattern, extract_bash_commands, match_permission_pattern
+from permissions import (
+    parse_permission_pattern,
+    extract_bash_commands,
+    match_permission_pattern,
+    validate_bash_guardrails,
+)
 
 
 # Import notalone2 client for daemon-based notifications
@@ -29,7 +34,7 @@ from permissions import parse_permission_pattern, extract_bash_commands, match_p
 _logger = get_bridge_logger()
 
 # Bridge debug log — auto-rotates at 2MB to prevent unbounded growth
-_BRIDGE_LOG_PATH = "/tmp/claude_bridge.log"
+from constants import BRIDGE_LOG_PATH as _BRIDGE_LOG_PATH
 _BRIDGE_LOG_MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -163,14 +168,6 @@ class Bridge:
                 await self.inject_message(id, params)
             elif method == "get_history":
                 await self.get_history(id)
-            elif method == "register_notification":
-                result = await self.register_notification(
-                    notification_type=params.get("notification_type"),
-                    params=params.get("params", {}),
-                    wake_prompt=params.get("wake_prompt"),
-                    notification_id=params.get("notification_id")
-                )
-                send_result(id, result)
             elif method == "signal_subsession_complete":
                 result = await self.signal_subsession_complete(
                     subsession_id=None,  # Will use self._subsession_id
@@ -182,12 +179,13 @@ class Bridge:
                 subsession_id = params.get("subsession_id")
                 if subsession_id:
                     await self.signal_subsession_complete(subsession_id)
-            elif method == "list_notifications":
-                result = await self.list_notifications()
-                send_result(id, result)
-            elif method == "discover_services":
-                result = await self.discover_services()
-                send_result(id, result)
+            elif method == "set_permission_mode":
+                mode = params.get("mode")
+                if mode and self.options:
+                    self.options.permission_mode = mode
+                if mode and self.client and hasattr(self.client, "set_permission_mode"):
+                    await self.client.set_permission_mode(mode)
+                send_result(id, {"ok": True})
             elif method == "set_model":
                 model = params.get("model")
                 if model and self.client:
@@ -287,6 +285,7 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         options_dict = {
             "allowed_tools": params.get("allowed_tools", []),
             "permission_mode": params.get("permission_mode", "default"),
+            "tools_enabled": params.get("tools_enabled", True),
             "cwd": cwd,
             "system_prompt": system_prompt,
             "can_use_tool": self.can_use_tool,
@@ -495,52 +494,8 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         return settings.get("guardrails", {})
 
     def _validate_bash_command(self, command: str) -> Tuple[bool, str]:
-        """Validate bash command for dangerous patterns and guardrails.
-
-        Returns: (is_safe, warning_message)
-        """
-        import re
-
-        guardrails = self._load_guardrails()
-        blocked_patterns = guardrails.get("blocked_commands", [])
-        require_approval = guardrails.get("require_approval_for", [])
-
-        # Check blocked commands (always denied)
-        for pattern in blocked_patterns:
-            if pattern.lower() in command.lower():
-                return False, f"Command blocked by guardrail: '{pattern}' is not allowed. " \
-                              f"Remove it from 'guardrails.blocked_commands' in .claude/settings.json to allow."
-
-        # Check commands requiring approval (will trigger permission dialog)
-        # This is handled in can_use_tool after validation, but we mark them here
-
-        # Check for rm -rf with potentially dangerous paths
-        rm_pattern = r'\brm\s+(-[rf]{1,2}\s+|-[a-z]*[rf][a-z]*\s+)'
-        if re.search(rm_pattern, command):
-            # Extract the path being deleted
-            path_match = re.search(rm_pattern + r'([^\s;&|]+)', command)
-            if path_match:
-                path = path_match.group(2)
-
-                # Dangerous: relative paths that could delete parent dirs
-                if '..' in path:
-                    return False, f"Dangerous rm command with parent directory reference: {path}"
-
-                # Dangerous: deleting from root or home
-                if path.startswith('/') and path.count('/') <= 3:
-                    return False, f"Dangerous rm command targeting high-level directory: {path}"
-
-                # Dangerous: wildcards in critical locations
-                if '*' in path and path.count('/') <= 4:
-                    return False, f"Dangerous rm command with wildcards in shallow path: {path}"
-
-                # Check for deletion of entire project directories
-                critical_dirs = ['node', 'src', 'lib', 'app', 'dist', 'build']
-                path_parts = path.rstrip('/').split('/')
-                if path_parts and path_parts[-1] in critical_dirs and '/' not in path:
-                    return False, f"Dangerous: attempting to delete entire '{path_parts[-1]}' directory"
-
-        return True, ""
+        """Validate bash command for dangerous patterns and guardrails."""
+        return validate_bash_guardrails(command, self._load_guardrails())
 
     async def _run_pre_flight_checks(self, command: str) -> Tuple[bool, str]:
         """Run pre-flight checks before allowing certain commands.

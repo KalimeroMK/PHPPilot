@@ -10,47 +10,8 @@ from .session import Session, load_saved_sessions
 from .prompt_builder import PromptBuilder
 from .command_parser import CommandParser
 
-# Fallback model lists per backend (used when no cache/settings available)
-DEFAULT_MODELS = {
-    "claude": [
-        ["opus", "Opus 4.7"],
-        ["opus@400k", "Opus 4.7 (400K context)"],
-        ["claude-opus-4-6[1m]", "Opus 4.6 (1M context)"],
-        ["claude-opus-4-6[1m]@400k", "Opus 4.6 (400K context)"],
-        ["claude-opus-4-6", "Opus 4.6"],
-        ["sonnet", "Sonnet 4.6"],
-        ["haiku", "Haiku 4.5"],
-        ["claude-opus-4-5", "Opus 4.5"],
-        ["claude-sonnet-4-5", "Sonnet 4.5"],
-    ],
-    "copilot": [
-        ["claude-sonnet-4-6", "Sonnet 4.6"],
-        ["claude-opus-4-6", "Opus 4.6"],
-        ["gpt-5.3-codex", "GPT-5.3 Codex"],
-        ["gpt-5-mini", "GPT-5 Mini (free)"],
-    ],
-    "codex": [
-        ["gpt-5.5", "GPT-5.5"],
-        ["gpt-5.4", "GPT-5.4"],
-        ["gpt-5.4-mini", "GPT-5.4 Mini"],
-        ["gpt-5.3-codex", "GPT-5.3 Codex"],
-        ["o3", "O3"],
-    ],
-    "deepseek": [
-        ["deepseek-v4-pro", "DeepSeek V4 Pro"],
-        ["deepseek-v4-flash", "DeepSeek V4 Flash"],
-    ],
-    "openai": [
-        ["gpt-4o", "GPT-4o"],
-        ["gpt-4o-mini", "GPT-4o Mini"],
-        ["gpt-4-turbo", "GPT-4 Turbo"],
-        ["o3-mini", "O3 Mini"],
-        ["llama3.1", "Ollama: Llama 3.1"],
-        ["qwen2.5", "Ollama: Qwen 2.5"],
-        ["mistral", "Ollama: Mistral"],
-        ["phi4", "Ollama: Phi-4"],
-    ],
-}
+from . import backends
+DEFAULT_MODELS = backends.default_models_dict()
 
 
 class ClaudeSelectEffortCommand(sublime_plugin.WindowCommand):
@@ -159,13 +120,16 @@ class ClaudeSelectModelCommand(sublime_plugin.WindowCommand):
 class ClaudeSetDefaultModelCommand(sublime_plugin.WindowCommand):
     """Set default model per backend in settings."""
     def run(self) -> None:
-        backends = ["claude", "codex", "copilot"]
-        items = [[b.title(), f"Set default model for {b}"] for b in backends]
+        backend_keys = list(backends.BACKENDS.keys())
+        items = [
+            [backends.BACKENDS[b].label, "Set default model for {}".format(b)]
+            for b in backend_keys
+        ]
 
         def on_backend(idx):
             if idx < 0:
                 return
-            backend = backends[idx]
+            backend = backend_keys[idx]
             models = ClaudeSelectModelCommand._get_models(None, backend)
             if not models:
                 sublime.status_message(f"No models for {backend}. Run Claude: Refresh Models first.")
@@ -472,12 +436,12 @@ class ClaudeCodeSwarmMonitorCommand(sublime_plugin.WindowCommand):
     """Show dashboard of all active sessions (swarm monitor)."""
     def run(self) -> None:
         if not hasattr(sublime, '_claude_sessions') or not sublime._claude_sessions:
-            sublime.status_message("Нема активни сесии")
+            sublime.status_message("No active sessions")
             return
 
         lines = ["# 🤖 Agent Swarm Monitor", ""]
-        lines.append("| Статус | Име | Backend | Queries | Трошок | Родител | Тагови |")
-        lines.append("|--------|-----|---------|---------|--------|---------|--------|")
+        lines.append("| Status | Name | Backend | Queries | Cost | Parent | Tags |")
+        lines.append("|--------|------|---------|---------|------|--------|------|")
 
         window_sessions = []
         for view_id, session in sublime._claude_sessions.items():
@@ -487,7 +451,7 @@ class ClaudeCodeSwarmMonitorCommand(sublime_plugin.WindowCommand):
             window_sessions.append(session)
 
         if not window_sessions:
-            sublime.status_message("Нема активни сесии во овој прозорец")
+            sublime.status_message("No active sessions in this window")
             return
 
         # Sort: subsessions last, then by name
@@ -508,7 +472,7 @@ class ClaudeCodeSwarmMonitorCommand(sublime_plugin.WindowCommand):
             lines.append(f"| {status} | {name} | {backend} | {queries} | {cost} | {parent} | {tags} |")
 
         lines.append("")
-        lines.append(f"**Вкупно сесии: {len(window_sessions)}**")
+        lines.append(f"**Total sessions: {len(window_sessions)}**")
 
         # Subsession summary
         subsessions = [s for s in window_sessions if s.parent_view_id]
@@ -545,7 +509,7 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
     def run(self) -> None:
         servers = self._load_marketplace()
         if not servers:
-            sublime.status_message("MCP Marketplace: нема достапни сервери")
+            sublime.status_message("MCP Marketplace: no servers available")
             return
 
         items = []
@@ -561,7 +525,7 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
         self.window.show_quick_panel(
             items,
             self._on_select,
-            placeholder="Избери MCP сервер за инсталација..."
+            placeholder="Select an MCP server to install..."
         )
 
     def _load_marketplace(self) -> dict:
@@ -589,11 +553,11 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
         env = info.get("env", {})
         env_note = ""
         if env:
-            env_note = "\n\nПотребни env vars:\n" + "\n".join(f"  {k}={v}" for k, v in env.items())
+            env_note = "\n\nRequired env vars:\n" + "\n".join(f"  {k}={v}" for k, v in env.items())
 
         if sublime.ok_cancel_dialog(
-            f"Инсталирај '{name}'?\n\n{info.get('description', '')}{env_note}",
-            "Инсталирај"
+            f"Install '{name}'?\n\n{info.get('description', '')}{env_note}",
+            "Install"
         ):
             self._install_server(key, info)
 
@@ -625,7 +589,7 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
         if runtime in ("npx", "npm"):
             if not self._command_exists("npx"):
                 sublime.error_message(
-                    "npx не е пронајден.\n\nИнсталирај Node.js од https://nodejs.org"
+                    "npx not found.\n\nInstall Node.js from https://nodejs.org"
                 )
                 return
 
@@ -640,7 +604,7 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
         # Update config file
         config_path = self._get_config_path()
         if not config_path:
-            sublime.error_message("Не е пронајден проект. Отвори folder прво.")
+            sublime.error_message("No project found. Open a folder first.")
             return
 
         try:
@@ -658,10 +622,10 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
             with open(config_path, "w", encoding="utf-8") as f:
                 json.dump(config, f, indent=2)
 
-            sublime.status_message(f"✅ MCP сервер '{key}' е инсталиран. Рестартирај го Sublime.")
+            sublime.status_message(f"✅ MCP server '{key}' installed. Restart your session to apply.")
             print(f"[Claude MCP] Installed {key} to {config_path}")
         except Exception as e:
-            sublime.error_message(f"Грешка при инсталација: {e}")
+            sublime.error_message(f"Installation error: {e}")
             print(f"[Claude MCP] Install error: {e}")
 
     def _get_config_path(self) -> str:
@@ -842,7 +806,7 @@ class ClaudeSkillsMarketplaceCommand(sublime_plugin.WindowCommand):
         self._skills = list_installed_skills(project_root)
 
         if not self._skills:
-            sublime.status_message("Skills Marketplace: нема достапни skills")
+            sublime.status_message("Skills Marketplace: no skills available")
             return
 
         items = []
@@ -862,7 +826,7 @@ class ClaudeSkillsMarketplaceCommand(sublime_plugin.WindowCommand):
         self.window.show_quick_panel(
             items,
             self._on_select,
-            placeholder="Избери skill за инсталација..."
+            placeholder="Select a skill to install..."
         )
 
     def _on_select(self, idx: int) -> None:
@@ -873,18 +837,18 @@ class ClaudeSkillsMarketplaceCommand(sublime_plugin.WindowCommand):
 
         # Ask user where to install
         items = [
-            ["🌍 Global", "Сите проекти (~/.claude/CLAUDE.md)"],
-            ["📁 Project", f"Само тековен проект ({self.window.folders()[0] if self.window.folders() else 'нема'})"],
+            ["🌍 Global", "All projects (~/.claude/CLAUDE.md)"],
+            ["📁 Project", f"Current project only ({self.window.folders()[0] if self.window.folders() else 'none'})"],
         ]
 
         # If already active somewhere, show toggle options
         if skill["global_active"] or skill["project_active"]:
-            items.append(["❌ Disable", "Исклучи го skill-от"])
+            items.append(["❌ Disable", "Disable this skill"])
 
         self.window.show_quick_panel(
             items,
             self._on_scope_select,
-            placeholder=f"{skill['name']} — каде да инсталираш?"
+            placeholder=f"{skill['name']} — choose installation scope"
         )
 
     def _on_scope_select(self, idx: int) -> None:
@@ -903,15 +867,15 @@ class ClaudeSkillsMarketplaceCommand(sublime_plugin.WindowCommand):
             # Global
             set_skill_state(skill["id"], "global", True)
             rebuild_global_claude_md()
-            sublime.status_message(f"✅ {skill['name']} е активиран глобално")
+            sublime.status_message(f"✅ {skill['name']} enabled globally")
         elif idx == 1:
             # Project
             if not project_root:
-                sublime.error_message("Нема отворен проект за инсталација.")
+                sublime.error_message("No open project folder to install into.")
                 return
             set_skill_state(skill["id"], "project", True, project_root)
             rebuild_project_claude_md(project_root)
-            sublime.status_message(f"✅ {skill['name']} е активиран за проектот")
+            sublime.status_message(f"✅ {skill['name']} enabled for project")
         elif idx == 2:
             # Disable
             if skill["global_active"]:
@@ -920,7 +884,7 @@ class ClaudeSkillsMarketplaceCommand(sublime_plugin.WindowCommand):
             if skill["project_active"] and project_root:
                 set_skill_state(skill["id"], "project", False, project_root)
                 rebuild_project_claude_md(project_root)
-            sublime.status_message(f"❌ {skill['name']} е исклучен")
+            sublime.status_message(f"❌ {skill['name']} disabled")
 
 
 class ClaudeSkillsListCommand(sublime_plugin.WindowCommand):
@@ -935,7 +899,7 @@ class ClaudeSkillsListCommand(sublime_plugin.WindowCommand):
         active = [s for s in skills if s["global_active"] or s["project_active"]]
 
         if not active:
-            sublime.status_message("Нема активни skills")
+            sublime.status_message("No active skills")
             return
 
         lines = ["# 🎯 Active Skills", ""]
@@ -961,9 +925,9 @@ class ClaudeSkillsDisableAllCommand(sublime_plugin.WindowCommand):
 
     def run(self) -> None:
         items = [
-            ["🌍 Disable Global", "Исклучи ги сите глобални skills"],
-            ["📁 Disable Project", "Исклучи ги сите project skills"],
-            ["❌ Disable All", "Исклучи ги сите (global + project)"],
+            ["🌍 Disable Global", "Disable all global skills"],
+            ["📁 Disable Project", "Disable all project skills"],
+            ["❌ Disable All", "Disable all skills (global + project)"],
         ]
 
         def on_select(idx):
@@ -981,13 +945,13 @@ class ClaudeSkillsDisableAllCommand(sublime_plugin.WindowCommand):
                 for sid in get_active_skills("global"):
                     set_skill_state(sid, "global", False)
                 rebuild_global_claude_md()
-                sublime.status_message("Сите глобални skills се исклучени")
+                sublime.status_message("All global skills disabled")
             elif idx == 1:
                 if project_root:
                     for sid in get_active_skills("project", project_root):
                         set_skill_state(sid, "project", False, project_root)
                     rebuild_project_claude_md(project_root)
-                    sublime.status_message("Сите project skills се исклучени")
+                    sublime.status_message("All project skills disabled")
             elif idx == 2:
                 for sid in get_active_skills("global"):
                     set_skill_state(sid, "global", False)
@@ -996,6 +960,6 @@ class ClaudeSkillsDisableAllCommand(sublime_plugin.WindowCommand):
                     for sid in get_active_skills("project", project_root):
                         set_skill_state(sid, "project", False, project_root)
                     rebuild_project_claude_md(project_root)
-                sublime.status_message("Сите skills се исклучени")
+                sublime.status_message("All skills disabled")
 
         self.window.show_quick_panel(items, on_select)

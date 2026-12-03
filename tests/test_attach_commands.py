@@ -2,48 +2,15 @@
 import unittest
 import sys
 import os
-import types
 import tempfile
 from unittest.mock import MagicMock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.mock_sublime import sublime, sublime_plugin
+from tests.plugin_pkg import load
 
-# Setup package mocks before importing commands
-claude_pkg = types.ModuleType('ClaudeCode')
-claude_pkg.__path__ = ['.']
-sys.modules['ClaudeCode'] = claude_pkg
-
-core_mod = types.ModuleType('ClaudeCode.core')
-core_mod.get_active_session = MagicMock(return_value=None)
-core_mod.get_session_for_view = MagicMock(return_value=None)
-core_mod.create_session = MagicMock()
-sys.modules['ClaudeCode.core'] = core_mod
-
-session_mod = types.ModuleType('ClaudeCode.session')
-session_mod.Session = MagicMock()
-session_mod.load_saved_sessions = MagicMock(return_value=[])
-session_mod.load_bookmarks = MagicMock(return_value=set())
-session_mod.toggle_bookmark = MagicMock(return_value=True)
-sys.modules['ClaudeCode.session'] = session_mod
-
-ctx_mod = types.ModuleType('ClaudeCode.context_parser')
-ctx_mod.ContextParser = MagicMock()
-ctx_mod.ContextMenuItem = MagicMock()
-ctx_mod.ContextMenuHandler = MagicMock()
-sys.modules['ClaudeCode.context_parser'] = ctx_mod
-
-out_mod = types.ModuleType('ClaudeCode.output')
-out_mod.OutputManager = MagicMock()
-sys.modules['ClaudeCode.output'] = out_mod
-
-# Import commands module
-import importlib.util
-spec = importlib.util.spec_from_file_location('ClaudeCode.commands',
-    os.path.join(os.path.dirname(os.path.dirname(__file__)), 'commands.py'))
-commands_mod = importlib.util.module_from_spec(spec)
-sys.modules['ClaudeCode.commands'] = commands_mod
-spec.loader.exec_module(commands_mod)
+commands_mod = load("commands_context")
+_orig_get_active_session = commands_mod.get_active_session
 
 
 class AttachCommandsTest(unittest.TestCase):
@@ -51,9 +18,12 @@ class AttachCommandsTest(unittest.TestCase):
 
     def setUp(self):
         """Reset mocks before each test."""
-        core_mod.get_active_session.reset_mock()
-        core_mod.get_active_session.return_value = None
+        self.mock_get_active = MagicMock(return_value=None)
+        commands_mod.get_active_session = self.mock_get_active
         sublime.status_message.reset_mock()
+
+    def tearDown(self):
+        commands_mod.get_active_session = _orig_get_active_session
 
     def _make_session(self):
         """Create a mock session with tracking."""
@@ -64,14 +34,14 @@ class AttachCommandsTest(unittest.TestCase):
 
     def test_is_enabled_no_session(self):
         """Command is disabled when no session exists."""
-        core_mod.get_active_session.return_value = None
+        self.mock_get_active.return_value = None
         cmd = commands_mod.ClaudeAttachFileCommand()
         cmd.window = MagicMock()
         self.assertFalse(cmd.is_enabled())
 
     def test_is_enabled_with_session(self):
         """Command is enabled when a session exists."""
-        core_mod.get_active_session.return_value = self._make_session()
+        self.mock_get_active.return_value = self._make_session()
         cmd = commands_mod.ClaudeAttachFileCommand()
         cmd.window = MagicMock()
         self.assertTrue(cmd.is_enabled())
@@ -241,6 +211,39 @@ class AttachCommandsTest(unittest.TestCase):
         """_IMAGE_EXTS contains all expected extensions."""
         expected = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tiff", ".svg"}
         self.assertEqual(commands_mod.ClaudeAttachFileCommand._IMAGE_EXTS, expected)
+
+    def test_macos_picker_cancel_does_not_open_fallback_input_panel(self):
+        """Cancelling the native macOS dialog (-128) must not open show_input_panel."""
+        import subprocess
+        import threading
+        from unittest.mock import patch
+
+        session = self._make_session()
+        self.mock_get_active.return_value = session
+        cmd = commands_mod.ClaudeAttachFileCommand()
+        cmd.window = MagicMock()
+
+        picker_threads = []
+        finished = threading.Event()
+
+        def fake_run(*_args, **_kwargs):
+            picker_threads.append(threading.current_thread())
+            finished.set()
+            return subprocess.CompletedProcess(
+                args=["osascript"],
+                returncode=1,
+                stdout="",
+                stderr="0:44: execution error: User canceled. (-128)\n",
+            )
+
+        with patch("platform.system", return_value="Darwin"), \
+             patch("subprocess.run", side_effect=fake_run):
+            cmd.run()
+            self.assertTrue(finished.wait(timeout=2.0))
+
+        self.assertEqual(len(picker_threads), 1)
+        self.assertIsNot(picker_threads[0], threading.main_thread())
+        cmd.window.show_input_panel.assert_not_called()
 
 
 if __name__ == "__main__":

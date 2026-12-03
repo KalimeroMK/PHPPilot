@@ -113,7 +113,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 760 unit tests, mock Sublime API |
+| **Tests** | Minimal | 815 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -153,7 +153,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | On first run, offers to install the `LSP` package and a language server matched to the project (detected from `composer.json`, `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`) |
-| **Comprehensive Test Suite** | 760 unit tests covering all core utilities, running in ~1s with a mock Sublime API |
+| **Comprehensive Test Suite** | 815 unit tests covering all core utilities, running in ~1.8s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -766,7 +766,7 @@ This will:
 2. Search for files matching keywords like `auth`, `login`, `authenticate`
 3. Add top 5 matching code chunks to your query context
 
-**How it works:** Uses TF-IDF over a local SQLite database — no embeddings API or Ollama required. Indexes are stored in `.claude_codebase.db` inside your project root and auto-refresh every 24 hours.
+**How it works:** Uses TF-IDF over a local SQLite database — no embeddings API or Ollama required. Indexes are stored per-project in `~/.claude/codebase_index/` (never polluting your repository root) and auto-refresh every 24 hours.
 
 **`@web`** searches DuckDuckGo and adds top results to your query context — no API key required:
 
@@ -1024,7 +1024,7 @@ You rarely need to manually restart — the agent just keeps working.
 Tag sessions for organization:
 1. **Claude: Tag Session...** — enter comma-separated tags
 2. Tags appear in status bar as `[tag1,tag2]`
-3. Tags are persisted in `.sessions.json` and restored on reconnect
+3. Tags are persisted in `~/.claude-sublime/sessions.json` and restored on reconnect
 
 ### Session Bookmarks
 
@@ -1331,7 +1331,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**760 tests** covering all core utilities:
+**815 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1443,13 +1443,13 @@ Instead of spawning a new `claude` process for every query, the bridge maintains
 2. **Query** — Each prompt is sent as a JSON line on stdin: `{"type":"user","message":{...}}`
 3. **Read** — A background task reads JSON lines from stdout into an `asyncio.Queue`
 4. **Interrupt** — `SIGKILL` terminates the process; next query starts a fresh one
-5. **Stderr** — Redirected to `/tmp/claude_cli_stderr_{session_id}.log` to prevent pipe deadlock
+5. **Stderr** — Redirected to `/tmp/claude-<uid>/claude_cli_stderr_{session_id}.log` to prevent pipe deadlock
 
 This eliminates the session lock deadlock that occurred when a new `claude --resume` process tried to acquire the lock while the old process still held it.
 
 ### Backends
-- **Kimi/Claude**: `bridge/main.py` — Wraps `claude` CLI v2.1+ with persistent subprocess
-- **Ollama/OpenAI**: `bridge/openai_main.py` — Native Ollama `/api/chat` + OpenAI-compatible
+- **Kimi/Claude**: `bridge/main.py` — Wraps `claude` CLI v2.1+ with persistent subprocess and bidirectional stdio control protocol
+- **Ollama/OpenAI**: `bridge/openai_main.py` — Live NDJSON/SSE streaming, tool permissions & guardrails, vision images, TLS verification (`openai_verify_ssl`), and `~/.claude/openai_sessions/` resume persistence
 - **Codex**: `bridge/codex_main.py` — Codex app-server protocol
 - **Copilot**: `bridge/copilot_main.py` — GitHub Copilot SDK
 - **DeepSeek**: `bridge/main.py` — Same Claude bridge, Anthropic-compatible endpoint
@@ -1471,7 +1471,6 @@ sublime-claude/
 │   ├── session_ui.py           # Phantom overlays (connecting, sleeping)
 │   ├── session_services.py     # Notification subscriptions
 │   ├── session_heartbeat.py    # Stall detection, auto-restart
-│   ├── session_terminal.py     # Terminal adapter integration
 │   └── session_env.py          # Environment & persistence helpers
 │
 ├── Output & Rendering:
@@ -1490,13 +1489,18 @@ sublime-claude/
 │   ├── commands_context.py     # Context commands (add file, attach, drag-drop)
 │   ├── commands_tools.py       # Tool commands (undo edit, MCP marketplace)
 │   ├── commands_ui.py          # UI commands (usage graph, swarm monitor)
+│   ├── commands_nav.py         # Framework-aware Cmd/Ctrl+Click go-to-definition
+│   ├── commands_terminal.py    # Integrated PTY terminal panel commands
 │   └── commands_voice.py       # Voice input commands (macOS only)
 │
-├── Context & Search:
+├── Context, Search & PHP/Laravel:
 │   ├── smart_context.py        # Auto context expansion (git, symbols, scope)
 │   ├── codebase_search.py      # TF-IDF @codebase search (SQLite index)
 │   ├── web_search.py           # DuckDuckGo @web search (no API key)
-│   └── context_parser.py       # Context menus & @ picker
+│   ├── context_parser.py       # Context menus & @ picker
+│   ├── framework_nav.py        # Laravel/Yii models, routes, modules & Blade nav
+│   ├── laravel_artisan.py      # Live artisan bridge (Docker-ready)
+│   └── php_quality.py          # Project Pint & PHPStan runner
 │
 ├── Backends & Config:
 │   ├── backends.py             # BackendSpec registry (centralized config)
@@ -1504,7 +1508,7 @@ sublime-claude/
 │   └── constants.py            # Config & magic strings
 │
 ├── MCP & Extensions:
-│   ├── mcp_server.py           # MCP socket server (Unix socket)
+│   ├── mcp_server.py           # Multi-threaded MCP socket server (Unix socket)
 │   ├── tool_router.py          # MCP tool dispatch to Sublime
 │   ├── persona_client.py       # Persona server client
 │   └── skills_manager.py       # Skills marketplace (install/manage)
@@ -1526,22 +1530,20 @@ sublime-claude/
 │
 ├── Infrastructure:
 │   ├── rpc.py                  # JSON-RPC client (stdio)
-│   ├── terminal_view.py        # Legacy terminal output panel
 │   ├── listeners.py            # Event handlers (input, clicks, drag-drop)
-│   ├── permissions.py          # Shared permission pattern matching
+│   ├── permissions.py          # Shared permission & guardrail validation
 │   ├── error_handler.py        # Error handling decorators
 │   ├── logger.py               # File-based logging
 │   ├── prompt_builder.py       # Prompt construction
 │   ├── command_parser.py       # Slash command parsing
 │   ├── memory.py               # Persistent memory across sessions
-│   └── notalone.py             # Notalone integration
+│   └── notalone.py             # Notalone pool & channel-mode integration
 │
 ├── Bridge (Python 3.10+ subprocesses):
 │   └── bridge/
 │       ├── base.py             # Base bridge class
 │       ├── main.py             # Claude/Kimi bridge (CLI wrapper)
-│       ├── terminal.py         # Legacy PTY terminal manager
-│       ├── openai_main.py      # Ollama/OpenAI bridge
+│       ├── openai_main.py      # Ollama/OpenAI bridge (streaming + tools)
 │       ├── codex_main.py       # Codex bridge (app-server)
 │       ├── copilot_main.py     # Copilot bridge (Copilot SDK)
 │       └── rpc_helpers.py      # Shared JSON-RPC helpers
@@ -1608,9 +1610,9 @@ output view — both of its `enter` bindings are gated on
 
 ### @codebase index is broken / outdated
 
-Delete the index file to force a rebuild:
+Delete the index files to force a rebuild:
 ```bash
-rm .claude_codebase.db
+rm -f ~/.claude/codebase_index/*.db
 ```
 
 Next `@codebase` query will re-index automatically.
@@ -1666,7 +1668,7 @@ Most popular schemes (Monokai, Mariana, One Dark) support these out of the box.
 
 ### How do I migrate from tommo/sublime-claude?
 
-1. Backup your sessions: `cp .sessions.json .sessions.json.backup`
+1. Backup your sessions: `cp .sessions.json ~/.claude-sublime/sessions.json` (or let the plugin auto-migrate `.sessions.json` on first start)
 2. Remove the old plugin: `rm -rf "Packages/sublime-claude"`
 3. Install this version: `git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode`
 4. Copy your API keys from old settings to new settings file
@@ -1694,16 +1696,18 @@ Yes. Set up Ollama (free, local) or DeepSeek (cheaper than Claude):
 ### "Session lock" or queries stalling for 120s
 
 This was fixed by the persistent CLI architecture. If you still see stalls:
-1. Check stderr logs: `tail -f /tmp/claude_cli_stderr_*.log`
+1. Check stderr logs: `tail -f /tmp/claude-$(id -u)/claude_cli_stderr_*.log`
 2. Check if the `claude` CLI process is alive: `ps aux | grep claude`
-3. The bridge heartbeat (15s) will auto-restart after 120s of no activity
+3. The bridge heartbeat (15s) will auto-restart after 300s of no activity
 4. Manually restart: `Claude: Restart Session`
 
 ### Debug logs
 
-- **Bridge debug log**: `~/.claude/bridge_debug.log` (auto-rotates at 2MB)
-- **CLI stderr** (per-session): `/tmp/claude_cli_stderr_{session_id}.log`
-- **MCP config** (per-session): `/tmp/claude_mcp_servers_{session_id}.json`
+- **Bridge debug log**: `/tmp/claude-<uid>/claude_bridge.log` (auto-rotates at 2MB; `0700` per-user directory)
+- **CLI stderr** (per-session): `/tmp/claude-<uid>/claude_cli_stderr_{session_id}.log`
+- **MCP config** (per-session): `/tmp/claude-<uid>/claude_mcp_servers_{session_id}.json`
+- **Saved sessions**: `~/.claude-sublime/sessions.json`
+- **OpenAI/Ollama transcripts**: `~/.claude/openai_sessions/{session_id}.jsonl`
 
 ### How do I disable auto-context?
 

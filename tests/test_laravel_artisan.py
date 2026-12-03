@@ -68,6 +68,16 @@ class PathTest(unittest.TestCase):
         parts = [p for p in art._env_with_path()["PATH"].split(os.pathsep) if p]
         self.assertEqual(len(parts), len(set(parts)))
 
+    def test_deduplicates_preexisting_duplicates_in_environ_path(self):
+        old_path = os.environ.get("PATH", "")
+        try:
+            os.environ["PATH"] = "/usr/bin" + os.pathsep + "/bin" + os.pathsep + "/usr/bin"
+            parts = [p for p in art._env_with_path()["PATH"].split(os.pathsep) if p]
+            self.assertEqual(len(parts), len(set(parts)))
+            self.assertEqual(parts[:2], ["/usr/bin", "/bin"])
+        finally:
+            os.environ["PATH"] = old_path
+
 
 class RunTest(unittest.TestCase):
     def test_command_setting_is_split_into_argv(self):

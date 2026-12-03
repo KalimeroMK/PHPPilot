@@ -100,6 +100,66 @@
     },
     {
         "keys": [
+            "b"
+        ],
+        "command": "claude_permission_batch",
+        "context": [
+            {
+                "key": "setting.claude_output",
+                "operator": "equal",
+                "operand": true
+            },
+            {
+                "key": "setting.claude_input_mode",
+                "operator": "equal",
+                "operand": false
+            }
+        ]
+    },
+    {
+        "keys": [
+            "super+alt+c"
+        ],
+        "command": "claude_code_toggle"
+    },
+    {
+        "keys": [
+            "super+z"
+        ],
+        "command": "claude_undo_message",
+        "context": [
+            {
+                "key": "setting.claude_output",
+                "operator": "equal",
+                "operand": true
+            },
+            {
+                "key": "setting.claude_input_mode",
+                "operator": "equal",
+                "operand": false
+            }
+        ]
+    },
+    {
+        "keys": [
+            "super+z"
+        ],
+        "command": "claude_undo_message",
+        "context": [
+            {
+                "key": "setting.claude_output",
+                "operator": "equal",
+                "operand": true
+            },
+            {
+                "key": "claude_outside_input_area",
+                "operator": "equal",
+                "operand": true
+            }
+        ]
+    },
+    {
+        "keys": [
             "enter"
         ],
         "command": "claude_submit_input",

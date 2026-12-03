@@ -1,5 +1,21 @@
 """Constants and configuration values for Claude Code plugin."""
 from pathlib import Path
+import os
+import tempfile
+
+
+def _ensure_runtime_dir() -> str:
+    if hasattr(os, "getuid"):
+        path = "/tmp/claude-{}".format(os.getuid())
+    else:
+        path = os.path.join(tempfile.gettempdir(), "sublime-claude")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    if hasattr(os, "chmod"):
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
+    return path
 
 # ─── Application ──────────────────────────────────────────────────────────────
 APP_NAME = "Claude"
@@ -22,10 +38,11 @@ SESSIONS_FILE = ".sessions.json"
 MCP_CONFIG_FILE = ".mcp.json"
 
 # ─── Socket & IPC ─────────────────────────────────────────────────────────────
-MCP_SOCKET_PATH = "/tmp/sublime_claude_mcp.sock"
+RUNTIME_DIR = _ensure_runtime_dir()
+MCP_SOCKET_PATH = os.path.join(RUNTIME_DIR, "sublime_claude_mcp.sock")
 
 # ─── Logging ──────────────────────────────────────────────────────────────────
-BRIDGE_LOG_PATH = "/tmp/claude_bridge.log"
+BRIDGE_LOG_PATH = os.path.join(RUNTIME_DIR, "claude_bridge.log")
 LOG_PREFIX_INFO = "  "
 LOG_PREFIX_ERROR = "ERROR: "
 

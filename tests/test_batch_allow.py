@@ -86,5 +86,35 @@ class BatchAllowTest(unittest.TestCase):
         self.assertFalse(batch_allow_active)
 
 
+import json
+import re
+from unittest.mock import MagicMock, patch
+from tests.plugin_pkg import ROOT, load
+
+
+class BatchAllowWiringTest(unittest.TestCase):
+    def test_batch_command_invokes_handle_permission_key_b(self):
+        cmds_ui = load("commands_ui")
+        self.assertTrue(hasattr(cmds_ui, "ClaudePermissionBatchCommand"))
+        cmd = cmds_ui.ClaudePermissionBatchCommand()
+        cmd.view = MagicMock()
+        session = MagicMock()
+        with patch.object(cmds_ui, "get_session_for_view", return_value=session):
+            cmd.run(MagicMock())
+        session.output.handle_permission_key.assert_called_once_with("b")
+
+    def test_keymap_binds_b_toggle_and_undo_message(self):
+        keymap_path = os.path.join(ROOT, "Default.sublime-keymap")
+        with open(keymap_path, "r", encoding="utf-8") as f:
+            raw = re.sub(r"^\s*//.*$", "", f.read(), flags=re.M)
+        entries = json.loads(raw)
+        commands = {e["command"]: e for e in entries}
+        self.assertIn("claude_permission_batch", commands)
+        self.assertEqual(commands["claude_permission_batch"]["keys"], ["b"])
+        self.assertIn("claude_code_toggle", commands)
+        self.assertEqual(commands["claude_code_toggle"]["keys"], ["super+alt+c"])
+        self.assertIn("claude_undo_message", commands)
+
+
 if __name__ == "__main__":
     unittest.main()

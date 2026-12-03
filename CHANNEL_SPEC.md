@@ -1,5 +1,7 @@
 # Channel Mode Support for sublime-claude
 
+> **Status:** Implemented in `notalone.py` (`_handle_channel`, `_process_channel`, `_send_channel_response`, `interrupt_channel`) and `session_query.py` (`send_message_with_callback`). Kept as protocol reference.
+
 ## Overview
 
 Add support for notalone channel mode - bidirectional sync communication between external services (like FACT games) and agent sessions.

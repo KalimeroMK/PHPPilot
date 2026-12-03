@@ -272,3 +272,37 @@ def match_permission_pattern(
 
     # Exact match
     return match_value == specifier
+
+
+def validate_bash_guardrails(command: str, guardrails: Optional[dict] = None) -> Tuple[bool, str]:
+    """Validate a Bash command against project guardrails and destructive rm patterns.
+
+    Returns (is_safe, warning_message).
+    """
+    guardrails = guardrails or {}
+    blocked_patterns = guardrails.get("blocked_commands", [])
+
+    for pattern in blocked_patterns:
+        if pattern.lower() in command.lower():
+            return False, (
+                "Command blocked by guardrail: '{}' is not allowed. "
+                "Remove it from 'guardrails.blocked_commands' in .claude/settings.json to allow."
+            ).format(pattern)
+
+    rm_pattern = r'\brm\s+(-[rf]{1,2}\s+|-[a-z]*[rf][a-z]*\s+)'
+    if re.search(rm_pattern, command):
+        path_match = re.search(rm_pattern + r'([^\s;&|]+)', command)
+        if path_match:
+            path = path_match.group(2)
+            if '..' in path:
+                return False, "Dangerous rm command with parent directory reference: {}".format(path)
+            if path.startswith('/') and path.count('/') <= 3:
+                return False, "Dangerous rm command targeting high-level directory: {}".format(path)
+            if '*' in path and path.count('/') <= 4:
+                return False, "Dangerous rm command with wildcards in shallow path: {}".format(path)
+            critical_dirs = ['node', 'src', 'lib', 'app', 'dist', 'build']
+            path_parts = path.rstrip('/').split('/')
+            if path_parts and path_parts[-1] in critical_dirs and '/' not in path:
+                return False, "Dangerous: attempting to delete entire '{}' directory".format(path_parts[-1])
+
+    return True, ""

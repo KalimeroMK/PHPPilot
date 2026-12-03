@@ -4,7 +4,8 @@ Compatibility wrapper for claude_agent_sdk using Claude Code CLI
 
 This replaces the private claude-agent-sdk Python package which is no longer
 available. It wraps the official `claude` CLI binary and converts its JSON
-stream events into the same dataclass objects the original SDK produced.
+stream events into the same dataclass objects the original SDK produced,
+including bidirectional control_request / control_response handling over stdio.
 """
 from __future__ import annotations
 
@@ -14,7 +15,16 @@ import os
 import tempfile
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator, Callable, List, Optional, Union
+from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Union
+
+
+def _runtime_dir() -> str:
+    if hasattr(os, "getuid"):
+        path = f"/tmp/claude-{os.getuid()}"
+    else:
+        path = os.path.join(tempfile.gettempdir(), "sublime-claude")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
 
 
 # ---------------------------------------------------------------------------
@@ -80,12 +90,13 @@ class StreamEvent:
 
 @dataclass
 class PermissionResultAllow:
-    updated_input: dict
+    updated_input: Optional[dict] = None
 
 
 @dataclass
 class PermissionResultDeny:
-    message: str
+    message: str = ""
+    interrupt: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +124,7 @@ class ClaudeAgentOptions:
     agents: Optional[dict] = None
     plugins: Optional[list] = None
     extra_args: Optional[dict] = None
+    tools_enabled: bool = True
 
 
 # ---------------------------------------------------------------------------
@@ -129,7 +141,12 @@ class ClaudeSDKClient:
         self._stderr_file: Optional[Any] = None
         self._interrupted = False
         self._model: Optional[str] = options.model
-        self._log_path = "/tmp/claude_bridge.log"
+        self._rt_dir = _runtime_dir()
+        self._log_path = os.path.join(self._rt_dir, "claude_bridge.log")
+        self._write_lock: Optional[asyncio.Lock] = None
+        self._req_counter: int = 0
+        self._pending_control_responses: Dict[str, asyncio.Future] = {}
+        self._inflight_control_requests: Dict[str, asyncio.Task] = {}
 
     def _log(self, msg: str) -> None:
         try:
@@ -137,6 +154,16 @@ class ClaudeSDKClient:
                 f.write(f"[sdk_wrapper] {msg}\n")
         except Exception:
             pass
+
+    async def _write_stdin(self, payload: dict) -> None:
+        if not self._proc or not self._proc.stdin:
+            raise RuntimeError("CLI stdin is not available")
+        if self._write_lock is None:
+            self._write_lock = asyncio.Lock()
+        line = (json.dumps(payload) + "\n").encode()
+        async with self._write_lock:
+            self._proc.stdin.write(line)
+            await self._proc.stdin.drain()
 
     async def connect(self) -> None:
         """Verify CLI availability and set up session."""
@@ -158,8 +185,38 @@ class ClaudeSDKClient:
             self._session_id = str(uuid.uuid4())
         self._log(f"session_id={self._session_id}")
 
+    async def _send_control_request(self, request: dict, timeout: float = 10.0) -> dict:
+        if not (self._proc and self._proc.returncode is None and self._proc.stdin):
+            return {}
+        self._req_counter += 1
+        req_id = f"req_{self._req_counter}_{uuid.uuid4().hex[:8]}"
+        fut = asyncio.get_running_loop().create_future()
+        self._pending_control_responses[req_id] = fut
+        try:
+            await self._write_stdin({
+                "type": "control_request",
+                "request_id": req_id,
+                "request": request,
+            })
+            return await asyncio.wait_for(fut, timeout=timeout)
+        finally:
+            self._pending_control_responses.pop(req_id, None)
+
     async def set_model(self, model: str) -> None:
         self._model = model
+        if self._proc and self._proc.returncode is None:
+            try:
+                await self._send_control_request({"subtype": "set_model", "model": model})
+            except Exception as e:
+                self._log(f"set_model control request error: {e}")
+
+    async def set_permission_mode(self, mode: str) -> None:
+        self.options.permission_mode = mode
+        if self._proc and self._proc.returncode is None:
+            try:
+                await self._send_control_request({"subtype": "set_permission_mode", "mode": mode})
+            except Exception as e:
+                self._log(f"set_permission_mode control request error: {e}")
 
     async def query(self, prompt: Union[str, AsyncIterator]) -> None:
         """Write the prompt directly to the persistent CLI stdin."""
@@ -183,10 +240,8 @@ class ClaudeSDKClient:
             "type": "user",
             "message": {"role": "user", "content": content},
         }
-        input_line = json.dumps(input_msg) + "\n"
-        self._log(f"input={input_line[:200]}")
-        self._proc.stdin.write(input_line.encode())
-        await self._proc.stdin.drain()
+        self._log(f"input={json.dumps(input_msg)[:200]}")
+        await self._write_stdin(input_msg)
 
     async def receive_messages(self) -> AsyncIterator[Any]:
         """Yield SDK message objects from the persistent CLI output queue."""
@@ -196,66 +251,36 @@ class ClaudeSDKClient:
                 break
             yield msg
 
-    async def _ensure_process(self) -> None:
-        """Start the persistent CLI process if not already running."""
-        proc_alive = self._proc is not None and self._proc.returncode is None
-        reader_alive = self._reader_task is not None and not self._reader_task.done()
-
-        if proc_alive and reader_alive:
-            return  # Process is healthy
-
-        self._interrupted = False
-
-        # Drain stale queue messages (e.g. None sentinel from dead reader)
-        while not self._message_queue.empty():
-            try:
-                self._message_queue.get_nowait()
-            except asyncio.QueueEmpty:
-                break
-
-        # Clean up old process
-        if self._proc:
-            try:
-                if self._proc.returncode is None:
-                    self._proc.kill()
-            except ProcessLookupError:
-                pass
-            self._proc = None
-
-        if self._reader_task and not self._reader_task.done():
-            self._reader_task.cancel()
-            try:
-                await self._reader_task
-            except asyncio.CancelledError:
-                pass
-            self._reader_task = None
-
-        if self._stderr_file:
-            try:
-                self._stderr_file.close()
-            except Exception:
-                pass
-            self._stderr_file = None
-
+    def _build_cmd(self) -> List[str]:
         cmd = [
             self.options.cli_path,
             "-p",
             "--output-format", "stream-json",
             "--input-format", "stream-json",
             "--verbose",
-            "--include-partial-messages",
         ]
+        if self.options.include_partial_messages:
+            cmd.append("--include-partial-messages")
+
+        if self.options.can_use_tool and self.options.permission_mode != "bypassPermissions":
+            cmd.extend(["--permission-prompt-tool", "stdio"])
 
         if self.options.permission_mode:
             cmd.extend(["--permission-mode", self.options.permission_mode])
 
+        if not self.options.tools_enabled:
+            cmd.extend(["--tools", ""])
+
+        if self.options.sandbox:
+            cmd.extend(["--settings", json.dumps({"sandbox": self.options.sandbox})])
+
         if self.options.resume:
-            cmd.extend(["--resume", self._session_id])
+            cmd.append(f"--resume={self._session_id}")
         elif self._session_id:
-            cmd.extend(["--session-id", self._session_id])
+            cmd.append(f"--session-id={self._session_id}")
         else:
             self._session_id = str(uuid.uuid4())
-            cmd.extend(["--session-id", self._session_id])
+            cmd.append(f"--session-id={self._session_id}")
 
         if self.options.fork_session:
             cmd.append("--fork-session")
@@ -266,8 +291,6 @@ class ClaudeSDKClient:
         if self.options.allowed_tools:
             tools_str = ",".join(self.options.allowed_tools)
             cmd.extend(["--allowed-tools", tools_str])
-
-        cwd = self.options.cwd or os.getcwd()
 
         if self.options.system_prompt:
             cmd.extend(["--append-system-prompt", self.options.system_prompt])
@@ -289,7 +312,7 @@ class ClaudeSDKClient:
                     cmd.extend([arg_name, str(val)])
 
         if self.options.mcp_servers:
-            mcp_path = f"/tmp/claude_mcp_servers_{self._session_id}.json"
+            mcp_path = os.path.join(self._rt_dir, f"claude_mcp_servers_{self._session_id}.json")
             with open(mcp_path, "w") as f:
                 json.dump({"mcpServers": self.options.mcp_servers}, f)
             cmd.extend(["--mcp-config", mcp_path])
@@ -302,8 +325,33 @@ class ClaudeSDKClient:
             for plugin_dir in self.options.plugins:
                 cmd.extend(["--plugin-dir", plugin_dir])
 
+        return cmd
+
+    async def _ensure_process(self) -> None:
+        """Start the persistent CLI process if not already running."""
+        proc_alive = self._proc is not None and self._proc.returncode is None
+        reader_alive = self._reader_task is not None and not self._reader_task.done()
+
+        if proc_alive and reader_alive:
+            return  # Process is healthy
+
+        self._interrupted = False
+        self._write_lock = None
+
+        # Drain stale queue messages (e.g. None sentinel from dead reader)
+        while not self._message_queue.empty():
+            try:
+                self._message_queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+
+        await self._kill_process()
+
+        cwd = self.options.cwd or os.getcwd()
+        cmd = self._build_cmd()
+
         self._log(f"cmd={cmd}")
-        self._stderr_file = open(f"/tmp/claude_cli_stderr_{self._session_id}.log", "wb")
+        self._stderr_file = open(os.path.join(self._rt_dir, f"claude_cli_stderr_{self._session_id}.log"), "wb")
         self._proc = await asyncio.create_subprocess_exec(
             *cmd,
             stdin=asyncio.subprocess.PIPE,
@@ -312,6 +360,92 @@ class ClaudeSDKClient:
             cwd=cwd,
         )
         self._reader_task = asyncio.create_task(self._read_stdout())
+
+    async def _handle_control_request(self, data: dict) -> None:
+        request_id = data.get("request_id", "")
+        req = data.get("request") or {}
+        subtype = req.get("subtype", "")
+        try:
+            if subtype == "can_use_tool":
+                if not self.options.can_use_tool:
+                    raise RuntimeError("can_use_tool callback is not configured")
+                orig_input = req.get("input") or {}
+                res = await self.options.can_use_tool(
+                    req.get("tool_name", ""),
+                    orig_input,
+                    req,
+                )
+                if isinstance(res, PermissionResultAllow):
+                    response_data: dict = {
+                        "behavior": "allow",
+                        "updatedInput": res.updated_input if res.updated_input is not None else orig_input,
+                    }
+                elif isinstance(res, PermissionResultDeny):
+                    response_data = {
+                        "behavior": "deny",
+                        "message": res.message,
+                    }
+                    if res.interrupt:
+                        response_data["interrupt"] = True
+                else:
+                    raise TypeError(f"Invalid permission callback result: {type(res)}")
+            else:
+                raise RuntimeError(f"Unsupported control_request subtype: {subtype}")
+
+            await self._write_stdin({
+                "type": "control_response",
+                "response": {
+                    "subtype": "success",
+                    "request_id": request_id,
+                    "response": response_data,
+                },
+            })
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            self._log(f"control_request {subtype} error: {e}")
+            try:
+                await self._write_stdin({
+                    "type": "control_response",
+                    "response": {
+                        "subtype": "error",
+                        "request_id": request_id,
+                        "error": str(e),
+                    },
+                })
+            except Exception:
+                pass
+        finally:
+            self._inflight_control_requests.pop(request_id, None)
+
+    def _dispatch_raw_event(self, data: dict) -> Any:
+        etype = data.get("type")
+        if etype == "control_request":
+            req_id = data.get("request_id", "")
+            task = asyncio.create_task(self._handle_control_request(data))
+            if req_id:
+                self._inflight_control_requests[req_id] = task
+            return None
+
+        if etype == "control_cancel_request":
+            cancel_id = data.get("request_id", "")
+            inflight = self._inflight_control_requests.pop(cancel_id, None)
+            if inflight and not inflight.done():
+                inflight.cancel()
+            return None
+
+        if etype == "control_response":
+            resp = data.get("response") or {}
+            req_id = resp.get("request_id", "")
+            fut = self._pending_control_responses.pop(req_id, None)
+            if fut and not fut.done():
+                if resp.get("subtype") == "error":
+                    fut.set_exception(RuntimeError(resp.get("error", "Control request failed")))
+                else:
+                    fut.set_result(resp.get("response") or {})
+            return None
+
+        return self._convert_event(data)
 
     async def _read_stdout(self) -> None:
         """Read JSON lines from stdout and enqueue SDK objects.
@@ -330,7 +464,7 @@ class ClaudeSDKClient:
                     if buffer.strip():
                         try:
                             data = json.loads(buffer.decode())
-                            msg = self._convert_event(data)
+                            msg = self._dispatch_raw_event(data)
                             if msg:
                                 await self._message_queue.put(msg)
                         except json.JSONDecodeError:
@@ -345,7 +479,7 @@ class ClaudeSDKClient:
                         data = json.loads(line.decode())
                     except json.JSONDecodeError:
                         continue
-                    msg = self._convert_event(data)
+                    msg = self._dispatch_raw_event(data)
                     if msg:
                         await self._message_queue.put(msg)
         except Exception as e:
@@ -353,6 +487,14 @@ class ClaudeSDKClient:
             if not self._interrupted:
                 await self._message_queue.put(SystemMessage("error", {"message": str(e)}))
         finally:
+            for fut in list(self._pending_control_responses.values()):
+                if not fut.done():
+                    fut.set_exception(RuntimeError("CLI process exited"))
+            self._pending_control_responses.clear()
+            for task in list(self._inflight_control_requests.values()):
+                if not task.done():
+                    task.cancel()
+            self._inflight_control_requests.clear()
             await self._message_queue.put(None)
             if self._proc:
                 try:
@@ -428,20 +570,22 @@ class ClaudeSDKClient:
 
         return None
 
-    async def interrupt(self) -> None:
-        """Kill the current subprocess."""
+    async def _kill_process(self) -> None:
         self._interrupted = True
         if self._proc:
             try:
-                self._proc.kill()
+                if self._proc.returncode is None:
+                    self._proc.kill()
             except ProcessLookupError:
                 pass
+            self._proc = None
         if self._reader_task and not self._reader_task.done():
             self._reader_task.cancel()
             try:
                 await self._reader_task
             except asyncio.CancelledError:
                 pass
+            self._reader_task = None
         if self._stderr_file:
             try:
                 self._stderr_file.close()
@@ -449,6 +593,16 @@ class ClaudeSDKClient:
                 pass
             self._stderr_file = None
 
+    async def interrupt(self) -> None:
+        """Send graceful interrupt control request; fall back to killing subprocess."""
+        if self._proc and self._proc.returncode is None and self._proc.stdin:
+            try:
+                await self._send_control_request({"subtype": "interrupt"}, timeout=2.0)
+                return
+            except Exception as e:
+                self._log(f"graceful interrupt failed ({e}), killing subprocess")
+        await self._kill_process()
+
     async def disconnect(self) -> None:
-        """Clean up resources."""
-        await self.interrupt()
+        """Clean up resources and terminate subprocess."""
+        await self._kill_process()

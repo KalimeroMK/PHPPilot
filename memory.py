@@ -15,11 +15,18 @@ DEFAULT_MAX_MEMORIES = 50
 MEMORY_FILE = "memory.json"
 
 
-def _get_memory_path(cwd: Optional[str]) -> str:
+def _is_scratch_cwd(cwd: Optional[str]) -> bool:
+    if not cwd:
+        return True
+    scratch = os.path.normpath(os.path.expanduser("~/.claude/scratch"))
+    return os.path.normpath(cwd) == scratch
+
+
+def _get_memory_path(cwd: Optional[str], for_write: bool = False) -> str:
     """Get path to memory file: project first, then global fallback."""
-    if cwd and os.path.isdir(cwd):
+    if cwd and os.path.isdir(cwd) and not _is_scratch_cwd(cwd):
         project_path = os.path.join(cwd, ".claude", MEMORY_FILE)
-        if os.path.isfile(project_path):
+        if for_write or os.path.isfile(project_path):
             return project_path
     # Global fallback
     global_dir = os.path.expanduser("~/.claude")
@@ -27,9 +34,9 @@ def _get_memory_path(cwd: Optional[str]) -> str:
     return os.path.join(global_dir, MEMORY_FILE)
 
 
-def _load_memories(cwd: Optional[str]) -> List[Dict[str, Any]]:
+def _load_memories(cwd: Optional[str], for_write: bool = False) -> List[Dict[str, Any]]:
     """Load memories from disk."""
-    path = _get_memory_path(cwd)
+    path = _get_memory_path(cwd, for_write=for_write)
     if not os.path.isfile(path):
         return []
     try:
@@ -42,7 +49,7 @@ def _load_memories(cwd: Optional[str]) -> List[Dict[str, Any]]:
 
 def _save_memories(cwd: Optional[str], memories: List[Dict[str, Any]]) -> None:
     """Save memories to disk, pruning if over limit."""
-    path = _get_memory_path(cwd)
+    path = _get_memory_path(cwd, for_write=True)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     # Sort by relevance score (descending) and prune
     memories.sort(key=lambda m: m.get("relevance_score", 0), reverse=True)
@@ -125,7 +132,7 @@ def add_memory(cwd: Optional[str], fact: str, category: str = "note") -> bool:
     """Add a new memory."""
     if not fact or len(fact) < 5:
         return False
-    memories = _load_memories(cwd)
+    memories = _load_memories(cwd, for_write=True)
     # Deduplicate: skip if very similar memory exists
     for mem in memories:
         if mem.get("fact", "").lower() == fact.lower():
@@ -148,13 +155,46 @@ def add_memory(cwd: Optional[str], fact: str, category: str = "note") -> bool:
 
 
 def delete_memory(cwd: Optional[str], memory_id: str) -> bool:
-    """Delete a memory by ID."""
-    memories = _load_memories(cwd)
+    """Delete a memory by ID from whichever file currently serves cwd."""
+    path = _get_memory_path(cwd, for_write=False)
+    if not os.path.isfile(path):
+        return False
+    memories = _load_memories(cwd, for_write=False)
     filtered = [m for m in memories if m.get("id") != memory_id]
     if len(filtered) < len(memories):
-        _save_memories(cwd, filtered)
-        return True
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"version": "1.0", "memories": filtered}, f, indent=2, ensure_ascii=False)
+            return True
+        except Exception as e:
+            print(f"[Claude] Memory delete error: {e}")
     return False
+
+
+def record_memory_use(cwd: Optional[str], memory_ids: List[str]) -> None:
+    """Persist incremented use_count and last_used for injected memories."""
+    if not memory_ids:
+        return
+    id_set = set(memory_ids)
+    path = _get_memory_path(cwd, for_write=False)
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        memories = data.get("memories", [])
+        changed = False
+        now = time.time()
+        for mem in memories:
+            if mem.get("id") in id_set:
+                mem["use_count"] = mem.get("use_count", 0) + 1
+                mem["last_used"] = now
+                changed = True
+        if changed:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"version": "1.0", "memories": memories}, f, indent=2, ensure_ascii=False)
+    except Exception as e:
+        print(f"[Claude] Memory use update error: {e}")
 
 
 def list_memories(cwd: Optional[str]) -> List[Dict[str, Any]]:
@@ -163,19 +203,10 @@ def list_memories(cwd: Optional[str]) -> List[Dict[str, Any]]:
 
 
 def extract_memories_from_response(response: str, cwd: Optional[str]) -> int:
-    """Auto-extract memories from AI response.
-
-    Looks for patterns like:
-    - "I will use X approach" -> coding_style
-    - "Remember to Y" -> preferences
-    - "From now on, Z" -> conventions
-    """
+    """Auto-extract explicit convention/preference commitments from AI response."""
     patterns = [
-        (r'\b(?:from now on|going forward|always)\b[^.\n]{10,200}[.\n]', "conventions"),
-        (r'\b(?:use|prefer)\s+[a-zA-Z_]+\s+(?:for|when)[^.\n]{5,150}[.\n]', "coding_style"),
-        (r'\b(?:remember to|don\'t forget)\b[^.\n]{10,200}[.\n]', "preferences"),
-        (r'\b(?:architecture|pattern|design)\b[^.\n]{10,200}[.\n]', "architecture"),
-        (r'\b(?:stack|framework|library|version)\b[^.\n]{10,200}[.\n]', "stack"),
+        (r'\b(?:from now on|going forward)[,\s]+[^.\n]{10,180}[.\n]', "conventions"),
+        (r'\b(?:i will remember to|noted:\s*|convention:\s*)[^.\n]{10,180}[.\n]', "preferences"),
     ]
 
     added = 0
@@ -183,9 +214,6 @@ def extract_memories_from_response(response: str, cwd: Optional[str]) -> int:
     for pattern, category in patterns:
         for match in re.finditer(pattern, response, re.IGNORECASE):
             fact = match.group().strip()
-            # Clean up
-            fact = re.sub(r'^(?:[AI]\s+)?(?:will|should|could|would)\s+', '', fact, flags=re.I)
-            fact = fact.strip()
             if len(fact) > 15 and fact.lower() not in seen:
                 seen.add(fact.lower())
                 if add_memory(cwd, fact, category):

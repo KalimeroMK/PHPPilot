@@ -54,6 +54,13 @@ Per-session and cumulative cost tracking across all sessions.
 - `Claude: Search Sessions` — fuzzy search across all saved sessions by name/tag
 - `Claude: Resume Session...` — quick panel with session list + tags
 
+### Bidirectional SDK Control Protocol & OpenAI/Ollama Bridge Parity
+- Full `stream-json` control protocol (`control_request` / `control_response` / `control_cancel_request`) in `claude_agent_sdk` for `can_use_tool`, live `set_model`, `set_permission_mode`, and graceful `interrupt`
+- Live token streaming (`text_delta`) across Claude, Copilot, Ollama (`/api/chat` NDJSON), and OpenAI-compatible (`/v1/chat/completions` SSE) backends
+- Interactive permissions, Bash guardrails, multimodal image attachments, TLS verification, and persistent JSONL session transcripts (`~/.claude/openai_sessions/`) for Ollama and OpenAI-compatible backends
+- `notalone` channel mode (`notalone.py`, `session_query.py`) for synchronous request-response integration
+- Per-user `0700` runtime directory (`/tmp/claude-<uid>/`), externalized codebase search indexes (`~/.claude/codebase_index/`), atomic session persistence (`~/.claude-sublime/sessions.json`), and Linux/Windows keymaps & mousemaps
+
 ## Planned
 
 ### Remote Control via Claude Code Channels
@@ -67,7 +74,5 @@ Use Claude Code's native Channels feature (v2.1.80+) to remote-control sessions 
 
 ## Backlog
 
-- Streaming text (currently waits for full response)
 - Click to expand/collapse tool sections
 - MCP tool parameters (pass args to saved tools)
-- notalone channel mode (`CHANNEL_SPEC.md`)

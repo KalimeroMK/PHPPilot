@@ -203,7 +203,7 @@ def create_sublime_router() -> ToolRouter:
         if action == 'list':
             return "return chatroom_list()"
         elif action == 'rooms':
-            return "return chatroom_rooms_for_session(view.id())"
+            return "return chatroom_rooms_for_session(CALLER_VIEW_ID)"
         elif action == 'create':
             if len(parts) < 2:
                 return "return {'error': 'Usage: create <room_id> [name]'}"
@@ -213,17 +213,17 @@ def create_sublime_router() -> ToolRouter:
         elif action == 'join':
             if len(parts) < 2:
                 return "return {'error': 'Usage: join <room_id>'}"
-            return f"return chatroom_join(view.id(), {parts[1]!r})"
+            return f"return chatroom_join(CALLER_VIEW_ID, {parts[1]!r})"
         elif action == 'leave':
             if len(parts) < 2:
                 return "return {'error': 'Usage: leave <room_id>'}"
-            return f"return chatroom_leave(view.id(), {parts[1]!r})"
+            return f"return chatroom_leave(CALLER_VIEW_ID, {parts[1]!r})"
         elif action == 'post':
             if len(parts) < 3:
                 return "return {'error': 'Usage: post <room_id> <message>'}"
             room_id = parts[1]
             content = ' '.join(parts[2:])
-            return f"return chatroom_post(view.id(), {room_id!r}, {content!r})"
+            return f"return chatroom_post(CALLER_VIEW_ID, {room_id!r}, {content!r})"
         elif action == 'history':
             if len(parts) < 2:
                 return "return {'error': 'Usage: history <room_id> [limit]'}"

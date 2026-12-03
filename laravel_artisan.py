@@ -33,11 +33,18 @@ _EXTRA_PATH = (
 
 def _env_with_path():
     env = dict(os.environ)
-    parts = env.get("PATH", "").split(os.pathsep)
+    raw_parts = env.get("PATH", "").split(os.pathsep)
+    seen = set()
+    parts = []
+    for p in raw_parts:
+        if p and p not in seen:
+            seen.add(p)
+            parts.append(p)
     for extra in _EXTRA_PATH:
-        if extra and extra not in parts and os.path.isdir(extra):
+        if extra and extra not in seen and os.path.isdir(extra):
+            seen.add(extra)
             parts.append(extra)
-    env["PATH"] = os.pathsep.join(p for p in parts if p)
+    env["PATH"] = os.pathsep.join(parts)
     return env
 
 

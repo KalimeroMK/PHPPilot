@@ -13,7 +13,7 @@ from typing import Any
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tool_router import create_sublime_router, parse_tool_call
 
-SOCKET_PATH = "/tmp/sublime_claude_mcp.sock"
+from constants import MCP_SOCKET_PATH as SOCKET_PATH
 PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROFILES_GUIDE = os.path.join(PLUGIN_DIR, "docs", "profiles.md")
 

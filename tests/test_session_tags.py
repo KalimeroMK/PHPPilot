@@ -78,5 +78,29 @@ class SessionTagsTest(unittest.TestCase):
         self.assertEqual(restored["tags"], ["a", "b"])
 
 
+from unittest.mock import MagicMock, patch
+from tests.plugin_pkg import load
+
+
+class TagSessionCommandRealTest(unittest.TestCase):
+    """Exercise the real ClaudeCodeTagSessionCommand._done method."""
+
+    def test_done_persists_via_save_session(self):
+        cmds = load("commands_session")
+        window = MagicMock()
+        cmd = cmds.ClaudeCodeTagSessionCommand()
+        cmd.window = window
+
+        fake_session = MagicMock(spec=["tags", "_update_status_bar", "_save_session"])
+        fake_session.tags = []
+
+        with patch.object(cmds, "get_active_session", return_value=fake_session):
+            cmd._done("bugfix, refactor , ")
+
+        self.assertEqual(fake_session.tags, ["bugfix", "refactor"])
+        fake_session._update_status_bar.assert_called_once()
+        fake_session._save_session.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

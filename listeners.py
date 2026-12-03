@@ -203,9 +203,9 @@ class ClaudeCodeEventListener(sublime_plugin.EventListener):
                 elif ext == ".webp": mime = "image/webp"
                 elif ext == ".svg": mime = "image/svg+xml"
                 session.add_context_image(data, mime)
-                sublime.status_message(f"Додадена слика: {os.path.basename(path)}")
+                sublime.status_message(f"Added image: {os.path.basename(path)}")
             except Exception as e:
-                sublime.status_message(f"Грешка при додавање слика: {e}")
+                sublime.status_message(f"Failed to add image: {e}")
                 return
 
             # Close the image view and return to Claude
@@ -455,18 +455,18 @@ class ClaudeOutputEventListener(sublime_plugin.ViewEventListener):
                                 elif ext == ".webp": mime = "image/webp"
                                 elif ext == ".svg": mime = "image/svg+xml"
                                 s.add_context_image(data, mime)
-                                sublime.status_message(f"Додадена слика: {os.path.basename(path)}")
+                                sublime.status_message(f"Added image: {os.path.basename(path)}")
                             except Exception as e:
-                                sublime.status_message(f"Грешка при додавање слика: {e}")
+                                sublime.status_message(f"Failed to add image: {e}")
                             return ("claude_insert", {"characters": ""})
                         else:
                             try:
                                 with open(path, "r", encoding="utf-8", errors="replace") as f:
                                     content = f.read()
                                 s.add_context_file(path, content)
-                                sublime.status_message(f"Додаден фајл: {os.path.basename(path)}")
+                                sublime.status_message(f"Added file: {os.path.basename(path)}")
                             except Exception as e:
-                                sublime.status_message(f"Грешка при додавање фајл: {e}")
+                                sublime.status_message(f"Failed to add file: {e}")
                             return ("claude_insert", {"characters": ""})
 
         s = get_session_for_view(self.view)

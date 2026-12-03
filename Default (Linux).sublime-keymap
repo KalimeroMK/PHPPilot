@@ -1,0 +1,65 @@
+[
+    {
+        "keys": ["ctrl+alt+b"],
+        "command": "claude_goto_definition",
+        "context": [
+            { "key": "selector", "operator": "equal", "operand": "source.php" }
+        ]
+    },
+    {
+        "keys": ["ctrl+alt+\\"],
+        "command": "claude_code_switch"
+    },
+    {
+        "keys": ["ctrl+alt+c"],
+        "command": "claude_code_toggle"
+    },
+    {
+        "keys": ["ctrl+shift+escape"],
+        "command": "claude_code_interrupt"
+    },
+    {
+        "keys": ["ctrl+k"],
+        "command": "claude_code_clear",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["ctrl+z"],
+        "command": "claude_undo_message",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true },
+            { "key": "setting.claude_input_mode", "operator": "equal", "operand": false }
+        ]
+    },
+    {
+        "keys": ["ctrl+z"],
+        "command": "claude_undo_message",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true },
+            { "key": "claude_outside_input_area", "operator": "equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["ctrl+shift+v"],
+        "command": "claude_paste_image",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["ctrl+w"],
+        "command": "claude_close_session",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["ctrl+shift+f"],
+        "command": "claude_attach_file",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true }
+        ]
+    }
+]

@@ -1,0 +1,22 @@
+[
+    {
+        "button": "button1",
+        "count": 1,
+        "modifiers": ["ctrl"],
+        "press_command": "drag_select",
+        "command": "claude_goto_definition",
+        "context": [
+            { "key": "lsp.session_with_capability", "operand": "definitionProvider" },
+            { "key": "setting.claude_output", "operator": "not_equal", "operand": true }
+        ]
+    },
+    {
+        "button": "button1",
+        "count": 1,
+        "modifiers": ["ctrl"],
+        "command": "claude_open_link",
+        "context": [
+            { "key": "setting.claude_output", "operator": "equal", "operand": true }
+        ]
+    }
+]

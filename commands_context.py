@@ -11,47 +11,8 @@ from .session import Session, load_saved_sessions
 from .prompt_builder import PromptBuilder
 from .command_parser import CommandParser
 
-# Fallback model lists per backend (used when no cache/settings available)
-DEFAULT_MODELS = {
-    "claude": [
-        ["opus", "Opus 4.7"],
-        ["opus@400k", "Opus 4.7 (400K context)"],
-        ["claude-opus-4-6[1m]", "Opus 4.6 (1M context)"],
-        ["claude-opus-4-6[1m]@400k", "Opus 4.6 (400K context)"],
-        ["claude-opus-4-6", "Opus 4.6"],
-        ["sonnet", "Sonnet 4.6"],
-        ["haiku", "Haiku 4.5"],
-        ["claude-opus-4-5", "Opus 4.5"],
-        ["claude-sonnet-4-5", "Sonnet 4.5"],
-    ],
-    "copilot": [
-        ["claude-sonnet-4-6", "Sonnet 4.6"],
-        ["claude-opus-4-6", "Opus 4.6"],
-        ["gpt-5.3-codex", "GPT-5.3 Codex"],
-        ["gpt-5-mini", "GPT-5 Mini (free)"],
-    ],
-    "codex": [
-        ["gpt-5.5", "GPT-5.5"],
-        ["gpt-5.4", "GPT-5.4"],
-        ["gpt-5.4-mini", "GPT-5.4 Mini"],
-        ["gpt-5.3-codex", "GPT-5.3 Codex"],
-        ["o3", "O3"],
-    ],
-    "deepseek": [
-        ["deepseek-v4-pro", "DeepSeek V4 Pro"],
-        ["deepseek-v4-flash", "DeepSeek V4 Flash"],
-    ],
-    "openai": [
-        ["gpt-4o", "GPT-4o"],
-        ["gpt-4o-mini", "GPT-4o Mini"],
-        ["gpt-4-turbo", "GPT-4 Turbo"],
-        ["o3-mini", "O3 Mini"],
-        ["llama3.1", "Ollama: Llama 3.1"],
-        ["qwen2.5", "Ollama: Qwen 2.5"],
-        ["mistral", "Ollama: Mistral"],
-        ["phi4", "Ollama: Phi-4"],
-    ],
-}
+from . import backends
+DEFAULT_MODELS = backends.default_models_dict()
 
 
 class ClaudeCodeAddFileCommand(sublime_plugin.WindowCommand):
@@ -162,28 +123,40 @@ class ClaudeAttachFileCommand(sublime_plugin.WindowCommand):
     def run(self):
         session = get_active_session(self.window)
         if not session:
-            sublime.status_message("Нема активна сесија")
+            sublime.status_message("No active session")
             return
-        # Use native file picker on macOS, input panel otherwise
+        # Use native file picker on macOS off the UI thread, input panel otherwise
         if platform.system() == "Darwin":
-            import subprocess
-            try:
-                result = subprocess.run([
-                    "osascript", "-e",
-                    'POSIX path of (choose file with prompt "Избери фајл")'
-                ], capture_output=True, text=True, timeout=30)
+            import threading
+            threading.Thread(target=self._pick_macos_file, args=(session,), daemon=True).start()
+            return
+        self._prompt_path_input(session)
+
+    def _prompt_path_input(self, session):
+        self.window.show_input_panel("File path:", "", lambda p: self._add(session, p), None, None)
+
+    def _pick_macos_file(self, session):
+        import subprocess
+        try:
+            result = subprocess.run([
+                "osascript", "-e",
+                'POSIX path of (choose file with prompt "Select file to attach")'
+            ], capture_output=True, text=True, timeout=60)
+            if result.returncode == 0:
                 path = result.stdout.strip()
                 if path and os.path.isfile(path):
-                    self._add(session, path)
-                    return
-            except Exception as e:
-                print(f"[Claude] macOS picker error: {e}")
-        # Fallback to input panel
-        self.window.show_input_panel("Патека до фајл:", "", lambda p: self._add(session, p), None, None)
+                    sublime.set_timeout(lambda: self._add(session, path), 0)
+                return
+            stderr = result.stderr or ""
+            if "-128" in stderr or "User canceled" in stderr:
+                return
+        except Exception as e:
+            print(f"[Claude] macOS picker error: {e}")
+        sublime.set_timeout(lambda: self._prompt_path_input(session), 0)
 
     def _add(self, session, path):
         if not path or not os.path.isfile(path):
-            sublime.status_message("Невалидна патека")
+            sublime.status_message("Invalid file path")
             return
         ext = os.path.splitext(path)[1].lower()
         if ext in self._IMAGE_EXTS:
@@ -197,18 +170,18 @@ class ClaudeAttachFileCommand(sublime_plugin.WindowCommand):
                 elif ext == ".webp": mime = "image/webp"
                 elif ext == ".svg": mime = "image/svg+xml"
                 session.add_context_image(data, mime)
-                sublime.status_message(f"Додадена слика: {os.path.basename(path)}")
+                sublime.status_message(f"Added image: {os.path.basename(path)}")
             except Exception as e:
-                sublime.status_message(f"Грешка: {e}")
+                sublime.status_message(f"Error: {e}")
         else:
             # Regular file — send as text
             try:
                 with open(path, "r", encoding="utf-8", errors="replace") as f:
                     content = f.read()
                 session.add_context_file(path, content)
-                sublime.status_message(f"Додаден фајл: {os.path.basename(path)}")
+                sublime.status_message(f"Added file: {os.path.basename(path)}")
             except Exception as e:
-                sublime.status_message(f"Грешка: {e}")
+                sublime.status_message(f"Error: {e}")
 
     def is_enabled(self):
         session = get_active_session(self.window)

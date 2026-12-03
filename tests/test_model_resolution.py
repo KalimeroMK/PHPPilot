@@ -108,5 +108,33 @@ class ResolveModelIdTest(unittest.TestCase):
         self.assertEqual(env._resolve_model_id(""), ("", None))
 
 
+class CommandModelListsSyncTest(unittest.TestCase):
+    """Every commands_*.py module must source DEFAULT_MODELS from backends.py."""
+
+    def test_all_command_modules_match_backends_registry(self):
+        backends_mod = load("backends")
+        expected = backends_mod.default_models_dict()
+        for mod_name in ("commands_core", "commands_session", "commands_tools",
+                         "commands_context", "commands_ui"):
+            mod = load(mod_name)
+            self.assertEqual(
+                mod.DEFAULT_MODELS, expected,
+                "{}.DEFAULT_MODELS drifted from backends.BACKENDS".format(mod_name),
+            )
+
+    def test_set_default_model_lists_all_registered_backends(self):
+        from unittest.mock import MagicMock
+        backends_mod = load("backends")
+        tools_mod = load("commands_tools")
+        window = MagicMock()
+        cmd = tools_mod.ClaudeSetDefaultModelCommand()
+        cmd.window = window
+        cmd.run()
+        shown_items = window.show_quick_panel.call_args[0][0]
+        shown_labels = [item[0] for item in shown_items]
+        expected_labels = [spec.label for spec in backends_mod.BACKENDS.values()]
+        self.assertEqual(shown_labels, expected_labels)
+
+
 if __name__ == "__main__":
     unittest.main()

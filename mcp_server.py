@@ -1,6 +1,7 @@
 """MCP socket server for Sublime Text integration."""
 import json
 import os
+from pathlib import Path
 import socket
 import threading
 import time
@@ -92,6 +93,7 @@ class MCPSocketServer:
         self.socket = None
         self.running = False
         self.thread = None
+        self._eval_lock = threading.Lock()
 
     def start(self):
         """Start the server in a background thread."""
@@ -130,17 +132,43 @@ class MCPSocketServer:
         while self.running:
             try:
                 conn, _ = self.socket.accept()
-                self._handle_connection(conn)
+                threading.Thread(
+                    target=self._handle_connection,
+                    args=(conn,),
+                    daemon=True,
+                ).start()
             except socket.timeout:
                 continue
             except Exception as e:
                 if self.running:
                     print(f"[Claude MCP] Error: {e}")
 
+    @staticmethod
+    def _recv_line(conn: socket.socket, max_bytes: int = 16 * 1024 * 1024) -> str:
+        """Read a single newline-terminated UTF-8 message from a socket."""
+        chunks = []
+        total = 0
+        while True:
+            chunk = conn.recv(65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if b"\n" in chunk or total >= max_bytes:
+                break
+        if not chunks:
+            return ""
+        raw = b"".join(chunks)
+        nl = raw.find(b"\n")
+        if nl != -1:
+            raw = raw[:nl]
+        return raw.decode("utf-8")
+
     def _handle_connection(self, conn: socket.socket):
         """Handle a single connection."""
         try:
-            data = conn.recv(65536).decode()
+            conn.settimeout(30.0)
+            data = self._recv_line(conn)
             if not data:
                 return
 
@@ -153,12 +181,13 @@ class MCPSocketServer:
             done = threading.Event()
 
             def do_eval():
-                try:
-                    result["result"] = self._eval(code, tool, caller_view_id=view_id)
-                    done.set()
-                except Exception as e:
-                    result["error"] = str(e)
-                    done.set()
+                with self._eval_lock:
+                    try:
+                        result["result"] = self._eval(code, tool, caller_view_id=view_id)
+                        done.set()
+                    except Exception as e:
+                        result["error"] = str(e)
+                        done.set()
 
             sublime.set_timeout(do_eval, 0)
             timeout = 30
@@ -319,10 +348,20 @@ class MCPSocketServer:
             "terminal_close": self._terminal_close,
             # Notification tools (notalone2)
             "register_notification": self._register_notification,
+            "unregister_notification": self._unregister_notification,
             "subscribe_to_service": self._subscribe_to_service,
             "signal_subsession_complete": self._signal_subsession_complete,
             "list_notifications": self._list_notifications,
             "discover_services": self._discover_services,
+            # Chatroom tools
+            "chatroom_list": chatroom_list,
+            "chatroom_rooms_for_session": chatroom_rooms_for_session,
+            "chatroom_create": chatroom_create,
+            "chatroom_join": chatroom_join,
+            "chatroom_leave": chatroom_leave,
+            "chatroom_post": chatroom_post,
+            "chatroom_history": chatroom_history,
+            "CALLER_VIEW_ID": caller_view_id,
             # LSP tools
             "lsp_hover": lambda f, l, c: lsp_tools.hover(self._get_window(), f, l, c),
             "lsp_definition": lambda f, l, c: lsp_tools.definition(self._get_window(), f, l, c),
@@ -1312,6 +1351,32 @@ class MCPSocketServer:
                     "service_types": service_types
                 }
 
+        except FileNotFoundError:
+            return {"error": "notalone2 daemon not running"}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def _unregister_notification(self, notification_id: str) -> dict:
+        """Cancel a registered notification via notalone2 daemon."""
+        if not notification_id:
+            return {"error": "notification_id is required"}
+        socket_path = str(Path.home() / ".notalone" / "notalone.sock")
+        try:
+            sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            sock.settimeout(5)
+            sock.connect(socket_path)
+            sock.sendall((json.dumps({
+                "method": "unregister",
+                "notification_id": notification_id,
+            }) + "\n").encode())
+            data = b""
+            while b"\n" not in data:
+                chunk = sock.recv(1024)
+                if not chunk:
+                    break
+                data += chunk
+            sock.close()
+            return json.loads(data.decode().strip()) if data.strip() else {"ok": True}
         except FileNotFoundError:
             return {"error": "notalone2 daemon not running"}
         except Exception as e:

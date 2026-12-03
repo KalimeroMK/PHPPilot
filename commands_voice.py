@@ -1,11 +1,45 @@
 """Voice input commands using macOS afrecord + Whisper API."""
+import json
 import os
 import subprocess
 import tempfile
+import threading
+import urllib.request
 import sublime
 import sublime_plugin
 
 from .core import get_active_session
+
+
+def _post_whisper(audio_path: str, api_key: str) -> str:
+    """Upload WAV file to OpenAI Whisper API and return transcribed text."""
+    boundary = "----VoiceFormBoundary"
+    data = [
+        f"--{boundary}\r\n".encode(),
+        b'Content-Disposition: form-data; name="model"\r\n\r\n',
+        b"whisper-1\r\n",
+        f"--{boundary}\r\n".encode(),
+        b'Content-Disposition: form-data; name="file"; filename="voice.wav"\r\n',
+        b"Content-Type: audio/wav\r\n\r\n",
+    ]
+    with open(audio_path, "rb") as f:
+        data.append(f.read())
+    data.append(b"\r\n")
+    data.append(f"--{boundary}--\r\n".encode())
+    body = b"".join(data)
+
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/audio/transcriptions",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        result = json.loads(resp.read().decode())
+    return (result.get("text") or "").strip()
 
 
 class ClaudeVoiceInputCommand(sublime_plugin.WindowCommand):
@@ -41,7 +75,7 @@ class ClaudeVoiceInputCommand(sublime_plugin.WindowCommand):
             return
 
         self._recording = True
-        sublime.status_message("Recording... press Cmd+Shift+V to stop")
+        sublime.status_message("Recording... press Cmd+Shift+R to stop")
 
     def _stop_recording(self) -> None:
         """Stop recording and transcribe."""
@@ -67,77 +101,56 @@ class ClaudeVoiceInputCommand(sublime_plugin.WindowCommand):
         # Transcribe via Whisper API
         self._transcribe()
 
+    def _apply_transcription(self, text: str, error: str = "") -> None:
+        if error:
+            sublime.status_message(f"Transcription error: {error}")
+            return
+        if not text:
+            sublime.status_message("No speech detected")
+            return
+        session = get_active_session(self.window)
+        if session and session.output.view and session.output.is_input_mode():
+            session.output.view.run_command("insert", {"characters": text})
+            sublime.status_message(f"Voice: {text[:40]}...")
+        else:
+            view = self.window.active_view()
+            if view:
+                view.run_command("insert", {"characters": text})
+                sublime.status_message(f"Voice: {text[:40]}...")
+
     def _transcribe(self) -> None:
-        """Send audio to Whisper API and insert text."""
-        # Get API key from settings
+        """Send audio to Whisper API in a background thread and insert text."""
         settings = sublime.load_settings("ClaudeCode.sublime-settings")
         api_key = settings.get("openai_api_key", "")
+        audio_path = self._audio_path
+        self._audio_path = None
 
         if not api_key:
             sublime.status_message("No OpenAI API key. Set openai_api_key in settings.")
+            if audio_path and os.path.exists(audio_path):
+                try:
+                    os.remove(audio_path)
+                except Exception:
+                    pass
             return
 
-        try:
-            import urllib.request
-            import urllib.parse
+        def worker():
+            try:
+                try:
+                    text = _post_whisper(audio_path, api_key)
+                finally:
+                    try:
+                        if audio_path and os.path.exists(audio_path):
+                            os.remove(audio_path)
+                    except Exception:
+                        pass
+                sublime.set_timeout(lambda: self._apply_transcription(text), 0)
+            except Exception as e:
+                err_msg = str(e)
+                print(f"[Claude] Voice input error: {err_msg}")
+                sublime.set_timeout(lambda: self._apply_transcription("", err_msg), 0)
 
-            # Build multipart request
-            boundary = "----VoiceFormBoundary"
-            data = []
-            data.append(f"--{boundary}\r\n".encode())
-            data.append(b'Content-Disposition: form-data; name="model"\r\n\r\n')
-            data.append(b"whisper-1\r\n")
-            data.append(f"--{boundary}\r\n".encode())
-            data.append(b'Content-Disposition: form-data; name="file"; filename="voice.wav"\r\n')
-            data.append(b"Content-Type: audio/wav\r\n\r\n")
-            with open(self._audio_path, "rb") as f:
-                data.append(f.read())
-            data.append(b"\r\n")
-            data.append(f"--{boundary}--\r\n".encode())
-
-            body = b"".join(data)
-
-            req = urllib.request.Request(
-                "https://api.openai.com/v1/audio/transcriptions",
-                data=body,
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": f"multipart/form-data; boundary={boundary}",
-                },
-                method="POST",
-            )
-
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                import json
-                result = json.loads(resp.read().decode())
-                text = result.get("text", "").strip()
-
-            if text:
-                # Insert text into active view (Claude output view if in input mode)
-                session = get_active_session(self.window)
-                if session and session.output.view and session.output.is_input_mode():
-                    session.output.view.run_command("insert", {"characters": text})
-                    sublime.status_message(f"Voice: {text[:40]}...")
-                else:
-                    # Fallback: insert into active view
-                    view = self.window.active_view()
-                    if view:
-                        view.run_command("insert", {"characters": text})
-                        sublime.status_message(f"Voice: {text[:40]}...")
-            else:
-                sublime.status_message("No speech detected")
-
-        except Exception as e:
-            sublime.status_message(f"Transcription error: {e}")
-            print(f"[Claude] Voice input error: {e}")
-
-        # Cleanup
-        try:
-            if os.path.exists(self._audio_path):
-                os.remove(self._audio_path)
-        except Exception:
-            pass
-        self._audio_path = None
+        threading.Thread(target=worker, daemon=True).start()
 
     def is_enabled(self) -> bool:
         return sublime.platform() == "osx"

@@ -194,14 +194,15 @@ def model_is_configured(get, backend):
 
 # ─── Session Persistence ──────────────────────────────────────────────────────
 
-SESSIONS_FILE = os.path.join(os.path.dirname(__file__), ".sessions.json")
+SESSIONS_FILE = os.path.expanduser("~/.claude-sublime/sessions.json")
+_LEGACY_SESSIONS_FILE = os.path.join(os.path.dirname(__file__), ".sessions.json")
 
 _SAVED_SESSIONS_CACHE: Optional[List[Dict]] = None
 _SAVED_SESSIONS_MTIME: float = 0.0
 
 
 def load_saved_sessions(force_reload: bool = False) -> List[Dict]:
-    """Load saved sessions from disk with in-memory caching."""
+    """Load saved sessions from disk with in-memory caching and one-time legacy migration."""
     global _SAVED_SESSIONS_CACHE, _SAVED_SESSIONS_MTIME
 
     if not force_reload and _SAVED_SESSIONS_CACHE is not None:
@@ -212,9 +213,19 @@ def load_saved_sessions(force_reload: bool = False) -> List[Dict]:
         except OSError:
             pass
 
+    if not os.path.exists(SESSIONS_FILE) and os.path.exists(_LEGACY_SESSIONS_FILE):
+        try:
+            with open(_LEGACY_SESSIONS_FILE, "r", encoding="utf-8") as f:
+                legacy_data = json.load(f)
+            if isinstance(legacy_data, list):
+                save_sessions(legacy_data)
+                return legacy_data
+        except Exception:
+            pass
+
     if os.path.exists(SESSIONS_FILE):
         try:
-            with open(SESSIONS_FILE, "r") as f:
+            with open(SESSIONS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
             _SAVED_SESSIONS_CACHE = data
             _SAVED_SESSIONS_MTIME = os.path.getmtime(SESSIONS_FILE)
@@ -228,11 +239,16 @@ def load_saved_sessions(force_reload: bool = False) -> List[Dict]:
 
 
 def save_sessions(sessions: List[Dict]) -> None:
-    """Save sessions to disk and invalidate cache."""
+    """Atomically save sessions to disk and update cache."""
     global _SAVED_SESSIONS_CACHE, _SAVED_SESSIONS_MTIME
     try:
-        with open(SESSIONS_FILE, "w") as f:
+        parent = os.path.dirname(SESSIONS_FILE)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        tmp_path = "{}.tmp.{}".format(SESSIONS_FILE, os.getpid())
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(sessions, f, indent=2)
+        os.replace(tmp_path, SESSIONS_FILE)
         _SAVED_SESSIONS_CACHE = sessions
         _SAVED_SESSIONS_MTIME = os.path.getmtime(SESSIONS_FILE)
     except Exception as e:

@@ -34,6 +34,10 @@ class Logger:
         """Log an error message."""
         self.log(message, "ERROR: ")
 
+    def warning(self, message: str) -> None:
+        """Log a warning message."""
+        self.log(message, "WARN: ")
+
     def debug(self, message: str) -> None:
         """Log a debug message."""
         self.log(message, "DEBUG: ")
@@ -70,6 +74,9 @@ class ContextLogger:
     def error(self, message: str) -> None:
         self.log(message, "ERROR: ")
 
+    def warning(self, message: str) -> None:
+        self.log(message, "WARN: ")
+
     def debug(self, message: str) -> None:
         self.log(message, "DEBUG: ")
 
@@ -79,11 +86,23 @@ _bridge_logger: Optional[Logger] = None
 _plugin_logger: Optional[Logger] = None
 
 
-def get_bridge_logger(log_path: str = "/tmp/claude_bridge.log") -> Logger:
+def _default_bridge_log_path() -> str:
+    try:
+        from .constants import BRIDGE_LOG_PATH
+        return BRIDGE_LOG_PATH
+    except ImportError:
+        try:
+            from constants import BRIDGE_LOG_PATH
+            return BRIDGE_LOG_PATH
+        except ImportError:
+            return "/tmp/claude_bridge.log"
+
+
+def get_bridge_logger(log_path: Optional[str] = None) -> Logger:
     """Get or create the bridge logger singleton."""
     global _bridge_logger
     if _bridge_logger is None:
-        _bridge_logger = Logger(log_path, prefix="")
+        _bridge_logger = Logger(log_path or _default_bridge_log_path(), prefix="")
     return _bridge_logger
 
 

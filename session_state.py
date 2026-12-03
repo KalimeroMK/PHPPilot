@@ -240,6 +240,9 @@ class StateManager:
                 candidate = os.path.join(projects_dir, d, fname)
                 if os.path.exists(candidate):
                     return candidate
+        openai_path = os.path.join(os.path.expanduser("~/.claude/openai_sessions"), fname)
+        if os.path.exists(openai_path):
+            return openai_path
         return None
 
     # Smart context is prepended to the prompt as fenced blocks, so the words

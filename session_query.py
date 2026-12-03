@@ -8,7 +8,12 @@ import sublime
 
 from .smart_context import build_smart_context
 from .constants import OUTPUT_VIEW_SETTING, MAX_FILE_SIZE_AUTO_ADD, MAX_DIFF_LENGTH
-from .memory import get_relevant_memories, format_memory_prompt, extract_memories_from_response
+from .memory import (
+    get_relevant_memories,
+    format_memory_prompt,
+    extract_memories_from_response,
+    record_memory_use,
+)
 from .session_env import _CONTEXT_LIMITS, _MODEL_CONTEXT_LIMITS
 
 # Module-level cache for CodebaseSearch instances and background index threads
@@ -119,11 +124,7 @@ class SessionQueryMixin:
             if relevant:
                 memory_text = format_memory_prompt(relevant)
                 prompt = memory_text + "\n\n" + prompt
-                # Update use counts
-                import time as _time
-                for mem in relevant:
-                    mem["use_count"] = mem.get("use_count", 0) + 1
-                    mem["last_used"] = _time.time()
+                record_memory_use(cwd, [m.get("id") for m in relevant if m.get("id")])
         except Exception as e:
             print(f"[Claude] Memory injection error: {e}")
 

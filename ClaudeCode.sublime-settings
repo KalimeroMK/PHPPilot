@@ -43,6 +43,7 @@
     // "openai_base_url": "http://localhost:11434",
     // "openai_api_key": "",              // Optional for local Ollama
     // "openai_model": "qwen2.5:7b",
+    // "openai_verify_ssl": true,         // Set false only for self-signed local HTTPS servers
 
     // =========================================================================
     // DEEPSEEK BACKEND
