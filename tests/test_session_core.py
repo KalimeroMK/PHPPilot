@@ -148,5 +148,52 @@ class OnInitErrorTest(unittest.TestCase):
         s._status.assert_called_with("error")
 
 
+class AsyncContextPreparationTest(unittest.TestCase):
+    def test_slow_at_command_expansion_does_not_block_caller_thread(self):
+        import threading
+        import time
+        from unittest.mock import MagicMock, patch
+        from tests.plugin_pkg import FakeSettings, sublime
+
+        s = make_self()
+        s.initialized = True
+        s.client = MagicMock()
+        s.client.send.return_value = True
+        s.window = MagicMock()
+        s.window.settings.return_value.has.return_value = False
+        s.output.view = MagicMock()
+        s.output.current = None
+        s.pending_context = []
+        s.query_count = 0
+        s.name = "Test"
+        s._should_auto_compact = lambda: False
+        s._ensure_bridge_alive = lambda silent=False: True
+        s._build_prompt_with_context = lambda p: (p, [])
+        s._cwd = lambda: "/tmp"
+        s._animate = MagicMock()
+
+        sent_event = threading.Event()
+        s.client.send.side_effect = lambda *_a, **_kw: sent_event.set() or True
+
+        def slow_expand(prompt):
+            time.sleep(0.45)
+            return prompt.replace("@quality", "").strip()
+
+        s._expand_at_commands = slow_expand
+
+        with patch.object(sublime, "load_settings", return_value=FakeSettings({
+            "smart_context_enabled": False,
+            "auto_add_current_file": False,
+        })):
+            t0 = time.time()
+            Session.query(s, "@quality check controller")
+            caller_elapsed = time.time() - t0
+            self.assertLess(caller_elapsed, 0.15, "query() blocked caller thread during @quality")
+            self.assertTrue(sent_event.wait(timeout=2.0), "Prepared query was never sent")
+
+        sent_params = s.client.send.call_args[0][1]
+        self.assertEqual(sent_params["prompt"], "check controller")
+
+
 if __name__ == "__main__":
     unittest.main()

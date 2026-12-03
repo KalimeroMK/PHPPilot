@@ -134,5 +134,51 @@ class MCPSocketServerConcurrencyTest(unittest.TestCase):
         self.assertEqual(set_timeout_called, [])
 
 
+class FindFileCacheAndSplitTest(unittest.TestCase):
+    def test_mcp_server_split_into_focused_modules(self):
+        from tests.plugin_pkg import ROOT
+        editor_mod = load("mcp_handlers_editor")
+        sess_mod = load("mcp_handlers_session")
+        self.assertTrue(hasattr(editor_mod, "MCPEditorHandlersMixin"))
+        self.assertTrue(hasattr(sess_mod, "MCPSessionAndTerminalHandlersMixin"))
+        with open(os.path.join(ROOT, "mcp_server.py"), "r", encoding="utf-8") as f:
+            line_count = sum(1 for _ in f)
+        self.assertLess(line_count, 450)
+
+    def test_find_file_caches_directory_listing_within_ttl(self):
+        import tempfile
+        from unittest.mock import MagicMock
+
+        editor_mod = load("mcp_handlers_editor")
+        editor_mod._FILE_LIST_CACHE.clear()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "app", "Models"))
+            with open(os.path.join(tmp, "app", "Models", "Brand.php"), "w") as f:
+                f.write("<?php")
+            with open(os.path.join(tmp, "app", "Models", "User.php"), "w") as f:
+                f.write("<?php")
+
+            srv = ms.MCPSocketServer()
+            win = MagicMock()
+            win.folders.return_value = [tmp]
+
+            walk_calls = []
+            orig_walk = os.walk
+
+            def counting_walk(*args, **kwargs):
+                walk_calls.append(args[0])
+                return orig_walk(*args, **kwargs)
+
+            with patch.object(srv, "_get_window", return_value=win), \
+                 patch("os.walk", side_effect=counting_walk):
+                r1 = srv._find_file("Brand")
+                r2 = srv._find_file("User")
+
+            self.assertEqual(r1, [os.path.join("app", "Models", "Brand.php")])
+            self.assertEqual(r2, [os.path.join("app", "Models", "User.php")])
+            self.assertEqual(len(walk_calls), 1, "Second _find_file call should hit TTL cache")
+
+
 if __name__ == "__main__":
     unittest.main()

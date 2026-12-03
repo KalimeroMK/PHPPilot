@@ -235,7 +235,6 @@ def create_sublime_router() -> ToolRouter:
 
     router.register("chatroom", chatroom_handler)
 
-    # ─── Order Table ───────────────────────────────────────────────────────
     # ─── LSP ──────────────────────────────────────────────────────────────
     def lsp_handler(args: Dict[str, Any]) -> str:
         cmd = args.get("cmd", "").strip()

@@ -80,10 +80,11 @@ class ClaudeCodeStartCommand(sublime_plugin.WindowCommand):
         # Default option (always available)
         options.append(("default", None, "🆕 New Session", "Start fresh with default settings"))
 
-        # Personas - get URL from sublime settings
+        # Personas - only show option when persona_url is explicitly configured
         sublime_settings = sublime.load_settings("ClaudeCode.sublime-settings")
-        persona_url = sublime_settings.get("persona_url", "http://localhost:5002/personas")
-        options.append(("persona", persona_url, "👤 From Persona...", "Acquire a persona identity"))
+        persona_url = sublime_settings.get("persona_url", "")
+        if persona_url:
+            options.append(("persona", persona_url, "👤 From Persona...", "Acquire a persona identity"))
 
         # Profiles
         for name, config in profiles.items():
@@ -220,31 +221,6 @@ class ClaudeCodeStartCommand(sublime_plugin.WindowCommand):
             sublime.set_timeout(start, 0)
 
         threading.Thread(target=acquire_and_start, daemon=True).start()
-
-
-
-class OpenaiSettingsCommand(sublime_plugin.WindowCommand):
-    """Open ClaudeCode settings file for editing."""
-    def run(self) -> None:
-        self.window.run_command("edit_settings", {
-            "base_file": "${packages}/ClaudeCode/ClaudeCode.sublime-settings",
-            "default": (
-                "{\n"
-                '    // OpenAI / Ollama settings\n'
-                '    "openai_base_url": "http://localhost:11434",\n'
-                '    "openai_model": "qwen2.5:7b",\n'
-                '    "openai_api_key": "",\n'
-                "\n"
-                '    // Claude / Kimi settings\n'
-                '    "default_model": "kimi-for-coding",\n'
-                '    "anthropic_api_key": "",\n'
-                '    "claude_extra_args": "",\n'
-                "\n"
-                '    "allowed_tools": ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],\n'
-                '    "permission_mode": "acceptEdits"\n'
-                "}\n"
-            )
-        })
 
 
 

@@ -41,9 +41,12 @@ def plugin_loaded() -> None:
     from . import mcp_server
     mcp_server.start()
 
-    # Start global notalone client (receives all injects for sublime.* sessions)
-    from . import notalone
-    notalone.start()
+    # Start optional notalone client only when enabled or socket is present
+    import os
+    settings = sublime.load_settings("ClaudeCode.sublime-settings")
+    if settings.get("notalone_enabled", False) or os.path.exists(os.path.expanduser("~/.notalone/notalone.sock")):
+        from . import notalone
+        notalone.start()
 
     # Register orphaned claude output views as sleeping sessions
     def register_orphans():

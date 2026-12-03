@@ -75,6 +75,13 @@ def make_response(id: Any, result: Any = None, error: Any = None) -> dict:
     return resp
 
 
+def _notalone_enabled() -> bool:
+    return (
+        os.environ.get("CLAUDE_ENABLE_NOTALONE_MCP") == "1"
+        or os.path.exists(os.path.expanduser("~/.notalone/notalone.sock"))
+    )
+
+
 def handle_request(request: dict) -> dict:
     """Handle incoming MCP request."""
     id = request.get("id")
@@ -92,8 +99,7 @@ def handle_request(request: dict) -> dict:
         return None
 
     elif method == "tools/list":
-        return make_response(id, {
-            "tools": [
+        tools = [
                 # ─── Editor Tools ─────────────────────────────────────────
                 {
                     "name": "get_window_summary",
@@ -352,29 +358,6 @@ Your session has a dedicated terminal reused across calls. Do not specify tag or
                 # Timer and subsession notifications via notalone2 daemon
                 # Session ID is embedded in bridge - no need to specify
                 {
-                    "name": "set_timer",
-                    "description": """Set a timer to wake this session after specified seconds.
-
-Example:
-  set_timer(seconds=300, wake_prompt="⏰ 5 minutes elapsed!")
-
-Returns notification_id for cancellation via unregister_notification().""",
-                    "inputSchema": {
-                        "type": "object",
-                        "properties": {
-                            "seconds": {
-                                "type": "integer",
-                                "description": "Seconds until notification fires"
-                            },
-                            "wake_prompt": {
-                                "type": "string",
-                                "description": "Prompt to inject when timer fires"
-                            }
-                        },
-                        "required": ["seconds", "wake_prompt"]
-                    }
-                },
-                {
                     "name": "signal_complete",
                     "description": """Signal that this subsession has completed.
 
@@ -396,6 +379,32 @@ Example:
                             }
                         },
                         "required": ["session_id"]
+                    }
+                },
+        ]
+        if _notalone_enabled():
+            tools.extend([
+                {
+                    "name": "set_timer",
+                    "description": """Set a timer to wake this session after specified seconds.
+
+Example:
+  set_timer(seconds=300, wake_prompt="⏰ 5 minutes elapsed!")
+
+Returns notification_id for cancellation via unregister_notification().""",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "seconds": {
+                                "type": "integer",
+                                "description": "Seconds until notification fires"
+                            },
+                            "wake_prompt": {
+                                "type": "string",
+                                "description": "Prompt to inject when timer fires"
+                            }
+                        },
+                        "required": ["seconds", "wake_prompt"]
                     }
                 },
                 {
@@ -438,24 +447,7 @@ Lists notifications registered with notalone2 daemon.""",
                 },
                 {
                     "name": "discover_services",
-                    "description": """Discover available notification services from notalone2 daemon.
-
-Returns registered services with their notification types and required params.
-Use this first, then subscribe() to register for notifications.
-
-Built-in types: timer, subsession
-Service types vary by connected services (e.g. jar-kanban.card_update)
-
-Example response:
-  {
-    "builtin": ["timer", "subsession"],
-    "services": {
-      "jar-kanban": {
-        "card_update": {"params": ["card_id"]},
-        "project_watch": {"params": ["project_slug"]}
-      }
-    }
-  }""",
+                    "description": """Discover available notification services from notalone2 daemon.""",
                     "inputSchema": {
                         "type": "object",
                         "properties": {}
@@ -463,10 +455,7 @@ Example response:
                 },
                 {
                     "name": "unregister_notification",
-                    "description": """Cancel a notification by its notification_id.
-
-Example:
-  unregister_notification(notification_id="ntf-abc123")""",
+                    "description": """Cancel a notification by its notification_id.""",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -480,15 +469,7 @@ Example:
                 },
                 {
                     "name": "subscribe",
-                    "description": """Subscribe to a notification service discovered via discover_services().
-
-Example:
-  services = discover_services()
-  subscribe(
-      notification_type="jar-kanban.card_update",
-      params={"card_id": "abc123"},
-      wake_prompt="Card updated!"
-  )""",
+                    "description": """Subscribe to a notification service discovered via discover_services().""",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -508,25 +489,9 @@ Example:
                         "required": ["notification_type", "params", "wake_prompt"]
                     }
                 },
-                # ─── Chatroom Tools ────────────────────────────────────────
                 {
                     "name": "chatroom",
-                    "description": """Multi-agent chat rooms. Commands:
-- list                    → list all rooms
-- rooms                   → list rooms I've joined
-- create <id> [name]      → create a room
-- join <room_id>          → join a room
-- leave <room_id>         → leave a room
-- post <room_id> <msg>    → post a message (other agents wake automatically)
-- history <room_id>       → get chat history
-
-Messages posted to a room automatically wake other agent participants.
-
-Examples:
-  chatroom("list")
-  chatroom("create dev-chat Development Chat")
-  chatroom("join dev-chat")
-  chatroom("post dev-chat Hello!")""",
+                    "description": "Multi-agent chat rooms (list, rooms, create, join, leave, post, history).",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -538,8 +503,10 @@ Examples:
                         "required": ["cmd"]
                     }
                 },
-            ]
-        })
+            ])
+        else:
+            tools = [t for t in tools if t.get("name") != "list_personas"]
+        return make_response(id, {"tools": tools})
 
     elif method == "tools/call":
         try:

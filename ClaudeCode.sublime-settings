@@ -96,8 +96,9 @@
     // Reasoning effort level: "low", "high", "max"
     "effort": "high",
 
-    // Persona service URL for identity management
-    "persona_url": "http://localhost:5002/personas",
+    // Optional external daemon integrations (disabled by default)
+    // "persona_url": "http://localhost:5002/personas",
+    "notalone_enabled": false,
 
     // Extra CLI arguments passed to `claude` (e.g. "--max-budget-usd 5 --verbose")
     // "claude_extra_args": "",

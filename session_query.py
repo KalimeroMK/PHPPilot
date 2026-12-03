@@ -89,6 +89,13 @@ class SessionQueryMixin:
             self.query("/compact", display_prompt="⚙ Auto-compacting context...")
             return
 
+        # Check if bridge is alive before starting work; auto-restart if dead
+        if not self._ensure_bridge_alive(silent=silent):
+            self._status("error: bridge died")
+            if not silent:
+                self.output.text("\n\n*Bridge process died and auto-restart failed. Please use `Claude: Restart Session` (Cmd+Shift+R).*\n")
+            return
+
         self.working = True
         self.last_activity = time.time()  # Reset stall watchdog for the new query
         self._stall_warning_shown = False  # Reset 30s "still waiting" hint
@@ -98,72 +105,14 @@ class SessionQueryMixin:
         self._input_mode_entered = False  # Reset so input mode can be entered when query completes
 
         # Mark this session as the currently executing session for MCP tools
-        # MCP tools should operate on the executing session, not the UI-active session
-        # Only set if not already set (don't overwrite parent session when spawning subsessions)
-        self._is_executing_session = False  # Track if we set the marker
+        self._is_executing_session = False
         if self.output.view and not self.window.settings().has("claude_executing_view"):
             self.window.settings().set("claude_executing_view", self.output.view.id())
             self._is_executing_session = True
 
-        # --- Smart Context: auto-add relevant files if enabled ---
-        settings = sublime.load_settings("ClaudeCode.sublime-settings")
-        if settings.get("smart_context_enabled", True):
-            self._inject_smart_context()
-
-        # --- Auto-add current file if no explicit context provided ---
-        if settings.get("auto_add_current_file", True) and not self.pending_context:
-            self._auto_add_current_file()
-
-        # --- @-commands: @codebase, @web, @file ---
-        prompt = self._expand_at_commands(prompt)
-
-        # --- Persistent Memory: inject relevant memories ---
-        try:
-            cwd = self._cwd() if hasattr(self, '_cwd') else None
-            relevant = get_relevant_memories(cwd, prompt, max_memories=5, min_score=0.15)
-            if relevant:
-                memory_text = format_memory_prompt(relevant)
-                prompt = memory_text + "\n\n" + prompt
-                record_memory_use(cwd, [m.get("id") for m in relevant if m.get("id")])
-        except Exception as e:
-            print(f"[Claude] Memory injection error: {e}")
-
-        # Build prompt with context (may include images)
-        full_prompt, images = self._build_prompt_with_context(prompt)
-        context_names = [item.name for item in self.pending_context]
-        self.pending_context = []  # Clear after use
-        if hasattr(self, '_context') and self._context:
-            self._context._update_display()
-
-        # Store images for RPC call
-        self._pending_images = images
-
-        # Use display_prompt for UI if provided, otherwise use full prompt
-        ui_prompt = display_prompt if display_prompt else prompt
-
-        # Check if bridge is alive before sending; auto-restart if dead
-        if not self._ensure_bridge_alive(silent=silent):
-            self._status("error: bridge died")
-            if not silent:
-                self.output.text("\n\n*Bridge process died and auto-restart failed. Please use `Claude: Restart Session` (Cmd+Shift+R).*\n")
-            return
-
-        if not silent:
-            self.output.show()
-            # Auto-name session from first prompt if not already named
-            if not self.name:
-                self._set_name(ui_prompt[:30].strip() + ("..." if len(ui_prompt) > 30 else ""))
-            self.output.prompt(ui_prompt, context_names)
-        # Always show busy indicator: flip tab title now and start the spinner
-        # loop. Silent queries (bg-task wakes, retain injects, …) still need a
-        # visible cue that the session is processing, even though the user
-        # prompt itself isn't rendered.
-        self.output._update_title()
-        self._animate()
-        # --- Auto-extract memories from previous response ---
+        # --- Auto-extract memories from previous response (fast in-memory pass) ---
         try:
             if self.output.current and self.output.current.events:
-                # Get last text chunk from previous turn
                 last_text = ""
                 for event in reversed(self.output.current.events):
                     if isinstance(event, str):
@@ -175,17 +124,89 @@ class SessionQueryMixin:
         except Exception as e:
             print(f"[Claude] Memory extraction error: {e}")
 
+        settings = sublime.load_settings("ClaudeCode.sublime-settings")
+        smart_enabled = bool(settings.get("smart_context_enabled", True))
+        auto_file_enabled = bool(settings.get("auto_add_current_file", True))
+
+        # Capture current file on UI thread before optional background expansion
+        if auto_file_enabled and not self.pending_context and not smart_enabled:
+            self._auto_add_current_file()
+
+        # Flip tab title and start spinner immediately for 0ms UI feedback
+        self.output._update_title()
+        self._animate()
+
+        def prepare_and_dispatch():
+            expanded = prompt
+            if smart_enabled:
+                self._inject_smart_context()
+            if auto_file_enabled and not self.pending_context:
+                self._auto_add_current_file()
+            if "@" in expanded:
+                expanded = self._expand_at_commands(expanded)
+
+            ui_text = display_prompt if display_prompt else expanded
+
+            try:
+                cwd = self._cwd() if hasattr(self, '_cwd') else None
+                relevant = get_relevant_memories(cwd, expanded, max_memories=5, min_score=0.15)
+                if relevant:
+                    memory_text = format_memory_prompt(relevant)
+                    expanded = memory_text + "\n\n" + expanded
+                    record_memory_use(cwd, [m.get("id") for m in relevant if m.get("id")])
+            except Exception as e:
+                print(f"[Claude] Memory injection error: {e}")
+
+            full_prompt, images = self._build_prompt_with_context(expanded)
+            context_names = [item.name for item in self.pending_context]
+            self.pending_context = []
+
+            sublime.set_timeout(
+                lambda: SessionQueryMixin._dispatch_prepared_query(
+                    self, full_prompt, ui_text, context_names, images, silent
+                ),
+                0,
+            )
+
+        if smart_enabled or "@" in prompt:
+            self._status("preparing context...")
+            threading.Thread(target=prepare_and_dispatch, daemon=True).start()
+        else:
+            prepare_and_dispatch()
+
+    def _dispatch_prepared_query(
+        self,
+        full_prompt: str,
+        ui_prompt: str,
+        context_names: list,
+        images: list,
+        silent: bool,
+    ) -> None:
+        if not self.working:
+            return
+        if hasattr(self, '_context') and self._context:
+            self._context._update_display()
+
+        if not silent:
+            self.output.show()
+            if not self.name:
+                self._set_name(ui_prompt[:30].strip() + ("..." if len(ui_prompt) > 30 else ""))
+            self.output.prompt(ui_prompt, context_names)
+
         query_params = {"prompt": full_prompt}
-        if hasattr(self, '_pending_images') and self._pending_images:
-            query_params["images"] = self._pending_images
-            self._pending_images = []
+        if images:
+            query_params["images"] = images
         prompt_preview = (full_prompt[:60] + "…") if len(full_prompt) > 60 else full_prompt
         prompt_preview = prompt_preview.replace("\n", " ")
         print(f"[Claude] query: {prompt_preview!r} (len={len(full_prompt)})")
-        if not self.client.send("query", query_params, self._on_done):
+        if not self.client or not self.client.send("query", query_params, self._on_done):
             self._status("error: bridge died")
             self.working = False
             self.output.text("\n\n*Failed to send query. Bridge process died.*\n")
+            if getattr(self, "_response_callback", None):
+                cb = self._response_callback
+                self._response_callback = None
+                cb("Error: failed to send query")
 
     def _auto_add_current_file(self) -> None:
         """Automatically add the current file to context if none provided.
@@ -757,11 +778,11 @@ class SessionQueryMixin:
             except Exception as e:
                 print(f"[Claude] response callback error: {e}")
 
-        # Notify subsession completion (for notalone2)
-        if self.output.view:
+        # Notify subsession completion only when this session is actually a subsession
+        if getattr(self, "subsession_id", None) and self.output.view:
             view_id = str(self.output.view.id())
             for session in sublime._claude_sessions.values():
-                if session.client:
+                if session.client and getattr(session, "backend", "claude") in ("claude", "deepseek"):
                     session.client.send("subsession_complete", {"subsession_id": view_id})
 
         # 4. Check for pending retain (interrupt was triggered by compact_boundary)
