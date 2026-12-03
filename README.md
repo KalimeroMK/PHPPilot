@@ -24,13 +24,16 @@ A Sublime Text plugin for [Kimi](https://kimi.ai/), [Claude Code](https://claude
 - [Settings](#settings)
   - [Backend Selection](#backend-selection)
   - [General Settings](#general-settings)
-  - [Laravel / PHP settings](#laravel--php-settings)
+  - [PHP / Laravel / Symfony / Yii Settings](#php--laravel--symfony--yii-settings)
   - [Permission Modes](#permission-modes)
   - [Project Settings](#project-settings-sublime-project)
-- [Context](#context)
+- [Context & PHP IDE Suite](#context)
   - [Smart Context (Auto)](#smart-context-auto)
+  - [Cmd/Ctrl+Click Navigation (Laravel / Symfony / Yii)](#cmdctrlclick-to-go-to-definition)
+  - [Live Framework Autocomplete](#live-framework-autocomplete)
+  - [PhpStorm Shortcuts, Test Runner & Live App REPL](#phpstorm-shortcuts-test-runner--live-app-repl)
   - [@-Commands](#-commands)
-  - [Laravel context commands](#laravel-context-commands)
+  - [Laravel, Symfony & Yii Context Commands](#laravel-symfony--yii-context-commands)
   - [Related Files (Manual)](#related-files-manual)
 - [Voice Input](#voice-input)
 - [Terminal Integration](#terminal-integration)
@@ -533,20 +536,30 @@ Options: `"claude"`, `"kimi"`, `"gemini"`, `"openai"`, `"deepseek"`, `"codex"`, 
 - **claude_extra_args** — Extra CLI arguments for `claude` (e.g. `"--max-budget-usd 5 --verbose"`)
 - **claude_side_panel** — Show chat in a narrow right-side panel (`true` / `false`). Splits window into 2 columns (78% code, 22% chat) like VS Code. Default: `true`
 
-### Laravel / PHP settings
+### PHP / Laravel / Symfony / Yii Settings
 
 | Setting | Default | What it does |
 |---------|---------|--------------|
-| `artisan_command` | `"php artisan"` | How `@artisan` invokes artisan. Dockerised: `"docker compose exec -T app php artisan"` |
-| `artisan_timeout` | `20` | Seconds before an artisan call is given up on |
-| `php_pint` | `true` | Run Pint in `@quality` (skipped anyway without `pint.json`) |
-| `php_phpstan` | `true` | Run PHPStan in `@quality` (skipped anyway without `phpstan.neon`) |
-| `php_pint_command` | — | Override when the binary is not in `vendor/bin` or on PATH |
-| `php_phpstan_command` | — | Same, for PHPStan |
+| `artisan_command` | `"php artisan"` | How `@artisan` and Laravel REPL invoke artisan (Docker: `"docker compose exec -T app php artisan"`) |
+| `symfony_console_command` | `"php bin/console"` | How `@console` invokes Symfony's `bin/console` |
+| `yii_command` | `"php yii"` | How `@console` invokes Yii2/Yii3 CLI |
+| `php_command` | `"php"` | PHP binary/command used by Symfony/Yii/Composer Live App REPL (`Cmd+Shift+E`) |
+| `php_test_command` | `""` | Optional custom/Docker test runner command for `Cmd+Shift+Y` (auto-detects Pest, PHPUnit, `./bin/phpunit`, Codeception when empty) |
+| `artisan_timeout` | `20` | Seconds before an artisan/console/REPL call times out |
+| `php_pint` | `true` | Run Laravel Pint in `@quality` / `@branch` when `pint.json` is present |
+| `php_cs_fixer` | `true` | Run PHP-CS-Fixer in `@quality` / `@branch` when `.php-cs-fixer*.php` is present |
+| `php_phpstan` | `true` | Run PHPStan/Larastan in `@quality` / `@branch` when `phpstan.neon*` is present |
+| `php_psalm` | `true` | Run Psalm in `@quality` / `@branch` when `psalm.xml*` is present |
+| `php_pint_command` | — | Override binary/Docker command for Pint |
+| `php_cs_fixer_command` | — | Override binary/Docker command for PHP-CS-Fixer |
+| `php_phpstan_command` | — | Override binary/Docker command for PHPStan |
+| `php_psalm_command` | — | Override binary/Docker command for Psalm |
 | `php_phpstan_level` | — | Override the level in `phpstan.neon` for `@quality` only |
 | `php_phpstan_memory_limit` | `"512M"` | PHP's stock 128M makes PHPStan crash and report nothing |
-| `php_timeout` | `120` | Seconds before a Pint/PHPStan run is given up on |
+| `php_timeout` | `120` | Seconds before a Pint/PHP-CS-Fixer/PHPStan/Psalm run times out |
 | `routes_max` | `150` | Cap on unfiltered `@routes` output |
+| `inline_edit_model` | `"haiku"` | Optional model override for `Cmd+I` / `Ctrl+I` Inline Edit |
+| `output_color_scheme` | `""` | Optional custom color scheme for AI tabs (empty = inherit editor color scheme) |
 
 **A note on PATH:** an editor launched from the Dock inherits a minimal PATH, so
 a Homebrew or asdf `php` is invisible to it even though the same command works
@@ -680,31 +693,48 @@ multi-cursor) is untouched.
 If you already have this in `Packages/User/Default (OSX).sublime-mousemap`,
 delete it — `User` outranks package mousemaps and would shadow this one.
 
-`super+click` runs `claude_goto_definition`, which resolves Laravel and Yii
-helper strings itself and hands off to the language server for everything else.
-`super+alt+b` and `Claude: Go to Definition (Laravel/Yii aware)` do the same.
+`super+click` runs `claude_goto_definition`, which resolves **Laravel, Symfony, and Yii2/Yii3** helper strings, tags, and template references itself and hands off to the language server for everything else. `super+alt+b` (`ctrl+alt+b` on Linux/Windows) and `Claude: Go to Definition (Laravel/Yii aware)` do the same across `.php`, `.blade.php`, and `.twig` files.
 
-| You click | It opens |
-|---|---|
-| `view('emails.layout')` | `resources/views/emails/layout.blade.php` |
-| `@extends`, `@include`, `@component` in Blade | the same view resolution |
-| `config('instacom.sends.read_rate_limit')` | `config/instacom.php` at the nested key's line |
-| `__('auth.failed')`, `trans(...)` | `lang/<locale>/auth.php` at the key's line, one entry per locale |
-| `route('api-keys.rotate')` | the `->name(...)` line in `routes/*.php` |
-| `render('index')` (Yii) | the matching file under `views/` |
-| anything else | falls through to the language server |
+| Framework | You click | It opens |
+|---|---|---|
+| **Laravel** | `view('emails.layout')`, `@extends`, `@include` | `resources/views/emails/layout.blade.php` |
+| **Laravel** | `<x-forms.input />`, `<livewire:brand.table />` | Blade component/Livewire view + backing PHP class |
+| **Laravel** | `config('modules.default.namespace')` | `config/modules.php` at the nested key's line |
+| **Laravel** | `__('auth.failed')`, `trans(...)` | `lang/<locale>/auth.php` at the key's line |
+| **Laravel** | `route('billing.pay')` | `->name('billing.pay')` line across `routes/*.php` **and** `Modules/*/Routes/*.php` |
+| **Symfony** | `$this->render('order/show.html.twig')`, Twig `{% extends %}`, `{% include %}` | `templates/order/show.html.twig` (and `@Bundle/...` paths) |
+| **Symfony** | `$this->generateUrl('order_show')`, Twig `path('order_show')` / `url(...)` | Exact PHP 8 `#[Route(..., name: 'order_show')]` attribute line or `config/routes*.yaml` |
+| **Symfony** | `$this->getParameter('app.support_email')` | Parameter definition line in `config/services.yaml` or `config/packages/*.yaml` |
+| **Yii2 / Yii3** | `$this->render('detail')`, `renderPartial(...)`, `renderAjax(...)` | Controller-specific `views/<controller-id>/detail.php` (module-aware), else `views/**` |
+| **Yii2 / Yii3** | `@app/...`, `@common/...`, `@frontend/...`, `@backend/...` | Resolved file path on disk |
+| **Yii2 / Yii3** | `Yii::t('app', 'Save Order')` | `messages/<locale>/app.php` at `'Save Order' =>` |
+| **Yii2 / Yii3** | `Url::to(['order-item/view'])`, `Url::toRoute(...)` | `OrderItemController.php` at `function actionView(` |
+| **Any** | Real PHP symbol / class / method | Handed off to `LSP-intelephense` (`lsp_symbol_definition`) |
 
-`$request->route('importId')` reads a route *parameter*, not a named route, so
-it is deliberately ignored — as is any `->` or `::` prefixed call sharing a
-helper's name. Every `route(...)` in one project tested here was that form, so a
-resolver matching it would navigate nowhere on every hit.
+`$request->route('importId')` reads a route *parameter*, not a named route, so it is deliberately ignored — as is any `->` or `::` prefixed call sharing a Laravel helper's name.
 
-Where a key is missing the file still opens, at the top: `__('auth.user_not_found')`
-opens `lang/en/auth.php` even though nothing defines that key.
+The project root is found by walking up from the clicked file for `artisan`, `bin/console`, `yii`, or `composer.json`, so modular layouts (`app/Modules/<M>/...`) always resolve against the real root.
 
-The project root is found by walking up from the clicked file for `artisan`,
-`yii`, or a `composer.json` naming the framework, so a modular layout
-(`app/Modules/<M>/...`) resolves against the real root.
+### Live Framework Autocomplete
+
+`php_completions.py` provides zero-RAM string autocomplete (`on_query_completions`, cached for 15s per project) the moment you type `'`, `"`, `.`, `/`, or `:` inside framework helpers in `.php`, `.blade.php`, and `.twig` files:
+
+- **Routes:** `route('|')` (Laravel), `$this->generateUrl('|')` / Twig `path('|')` (Symfony), `Url::to(['|'])` (Yii)
+- **Views & Components:** `view('emails.|')`, `@include('|')`, `<x-forms.|`, `<livewire:|`, `$this->render('checkout/|')` (Symfony Twig & Yii controller views)
+- **Config & Translations:** `config('modules.|')` (inserts only the remaining segment after `.` without duplicating prefixes), `$this->getParameter('|')`, `__('auth.|')`, `Yii::t('app', '|')`
+
+### PhpStorm Shortcuts, Test Runner & Live App REPL
+
+Designed to replace heavy PhpStorm workflows on ~250 MB RAM alongside `LSP-intelephense`:
+
+| Shortcut (macOS / Linux & Win) | Command | What it does |
+|---|---|---|
+| `Alt+Enter` | `Claude: Smart Actions` | Combines Intelephense LSP quick-fixes (auto-import `use`, implement methods, etc.) with AI Fix, Inline Edit, Source↔Test jump, and Test Runner in one popup |
+| `Cmd+I` / `Ctrl+I` | `Claude: Inline Edit...` | Rewrites selected code or current line in-place with indentation alignment and `[✓ Accept ⌘↵]` / `[✕ Reject Esc]` phantom |
+| `Cmd+Shift+.` / `Ctrl+Shift+.` | `Claude: Fix Error at Cursor` | Reads the LSP diagnostic at/near cursor (falling back to PHPStan on `.php`) and sends a surgical root-cause fix prompt |
+| `Cmd+Alt+T` / `Ctrl+Alt+T` | `Claude: Jump Between Source and Test` | Jumps both ways between a PHP class and its Pest, PHPUnit, Symfony `tests/`, or Yii Codeception `Cest`/`Unit` test (offers to generate if missing) |
+| `Cmd+Shift+Y` / `Ctrl+Shift+Y` | `Claude: Run PHP Test at Cursor` | Extracts the exact Pest `it()`/`test()`, PHPUnit `test*`/`#[Test]`, or Codeception method under cursor and runs it with `--filter` in the embedded PTY terminal |
+| `Cmd+Shift+E` / `Ctrl+Shift+E` | `Claude: Run PHP in App (Tinker / Console)` | Evaluates selected PHP (or `Claude: Open PHP Scratchpad`) inside the booted Laravel (`artisan tinker`), Symfony (`App\Kernel` + `$container`), or Yii (`Application`) container and renders JSON output in an inline phantom |
 
 ### `@model` and `@routes`
 
@@ -781,11 +811,11 @@ Type `@` in the inline input area to trigger the context menu, or type commands 
 | `@file:<path>` | Inline reference to a specific file |
 | `@web <query>` | Search the web via DuckDuckGo (no API key) |
 | `@terminal` | Inject current terminal output into context |
-| `@model <Name>` | Laravel model: **real columns from the migrations**, casts, relations |
-| `@routes [filter]` | Every route in the project, modules included |
+| `@model <Name>` | Laravel Eloquent (migration replay), Symfony Doctrine (`#[ORM]`), or Yii ActiveRecord (`tableName()`, relations) |
+| `@routes [filter]` | Project-wide routes across Laravel (`routes/*.php` + modules) and Symfony (`#[Route]` attributes + `config/routes*.yaml`) |
 | `@module <Name>` | One module's whole vertical slice |
-| `@artisan <sub>` | Ask the running app: `route:list`, `db:table`, `model:show`, `about` |
-| `@quality [path]` | Run the project's own Pint and PHPStan |
+| `@artisan <sub>` / `@console <sub>` | Ask the running app: Laravel `artisan`, Symfony `bin/console` (`debug:router`, `lint:twig`), or Yii `php yii` |
+| `@quality [path]` | Run configured Pint, PHP-CS-Fixer, PHPStan, and Psalm |
 
 **`@codebase`** finds the most relevant files based on your query keywords and adds them to context automatically:
 
@@ -827,87 +857,21 @@ This will:
 
 Requires an active terminal session (use **Toggle Terminal** first, or it auto-starts on first `@terminal` use).
 
-### Laravel context commands
+### Laravel, Symfony & Yii Context Commands
 
-These read the project source directly. They need no running app, no database
-and no artisan, so they still answer on a project that will not boot.
+These read the project source directly — no running app or database needed, so they still answer on a project that cannot boot.
 
-**`@model <Name>`** — a model's real shape. `$fillable` is a mass-assignment
-allowlist, not the table, so the columns are replayed out of the migrations
-(`database/migrations` **and** every `**/Database/Migrations` a modular app
-keeps per module, tenant subdirectories included). Creates, drops, renames and
-later `Schema::table()` edits are applied in filename order, so what you see is
-the table as it stands today:
-
-```
-[model] Brand
-path: app/Modules/Brand/Infrastructure/Models/Brand.php
-table: brands
-columns (30):
-  id                       bigint unsigned    pk
-  name                     string(100)
-  slug                     string(255)        unique nullable
-  company_id               bigint unsigned    nullable FK->companies
-  is_active                boolean            default=true
-relations:
-  competitors() hasMany Competitor
-  company() belongsTo Company
-```
-
-**`@routes [filter]`** — routes parsed from every file that declares them, not
-just the four `routes/*.php` Laravel ships. Group prefixes, name prefixes and
-middleware nest properly, and `Route::resource` / `apiResource` expand to the
-routes they actually register. On a modular project this is the difference
-between 11 routes and 428.
-
-The optional filter matches module, URI, name, action, verb or file:
-
-```
-◎ @routes Brand ▶      13 routes instead of 428
-◎ @routes /api/v1 ▶
-```
-
-Unfiltered output is capped at `routes_max` (default 150) so a large project
-cannot crowd everything else out of the context window.
-
-**`@module <Name>`** — the vertical slice, which is how a modular app is
-actually read. Models with their table and relations, controllers with their
-public methods, form requests with their validation rules, plus actions, DTOs,
-policies, observers, repositories, migrations and routes — the shape of the
-feature in about 450 tokens, not twenty files.
-
-**`@artisan <sub>`** — ground truth from the running app, for what only the
-framework knows: route model binding, middleware groups, package routes, the
-live schema.
-
-```
-◎ @artisan routes ▶          php artisan route:list --json
-◎ @artisan table brands ▶    php artisan db:table
-◎ @artisan model Brand ▶     php artisan model:show
-◎ @artisan about ▶
-```
-
-Set `artisan_command` for a dockerised app:
-
-```json
-{ "artisan_command": "docker compose exec -T app php artisan" }
-```
-
-**`@quality [path]`** — the project's own Pint and PHPStan, on the current file
-by default. Intelephense diagnostics know nothing about your configured PHPStan
-level or your Pint ruleset, so this is a separate signal:
-
-```
-[pint] 1 file(s) need formatting:
-  app/Modules/Brand/Actions/CreateBrand.php — declare_strict_types, braces_position
-[phpstan] 2 error(s):
-  app/Modules/Brand/Models/Brand.php:22 Access to an undefined property Brand::$slug. [property.notFound]
-```
-
-Each tool is skipped when the project does not configure it (`pint.json`,
-`phpstan.neon`). PHPStan runs with a 512M memory limit by default — PHP's stock
-128M makes it crash mid-analysis and report nothing, which reads as a clean
-result.
+- **`@model <Name>`:**
+  - **Laravel:** Replays `database/migrations` plus per-module/tenant migration directories in order so the AI sees real columns, types, nullability, and foreign keys alongside relations.
+  - **Symfony (Doctrine ORM):** Parses `#[ORM\Entity]`, `#[ORM\Table(name: '...')]`, `#[ORM\Column(...)]` (types, lengths, nullability, primary keys), and `ManyToOne` / `OneToMany` / `ManyToMany` / `OneToOne` relations.
+  - **Yii2 / Yii3 (ActiveRecord):** Extracts `tableName()` (stripping `{{%...}}` prefixes) and `getX()` -> `hasOne()` / `hasMany()` relations.
+- **`@routes [filter]`:**
+  - **Laravel:** Parses `routes/*.php` and modular `Modules/*/Routes/*.php`, nesting group prefixes/names/middleware and expanding `Route::resource` / `apiResource`.
+  - **Symfony:** Combines class-level and method-level PHP 8 `#[Route(...)]` attributes across `src/Controller/**` plus `config/routes*.yaml`.
+- **`@console <sub>` / `@artisan <sub>`:**
+  - Live ground truth when the app can boot: `php artisan` (`route:list`, `db:table`, `model:show`, `about`), `php bin/console` (`debug:router --format=json`, `debug:container`, `lint:twig`), or `php yii` (`route`, `migrate/history`).
+- **`@quality [path]`:**
+  - Runs whichever quality tools the project actually configures: **Laravel Pint** (`pint.json`), **PHP-CS-Fixer** (`.php-cs-fixer*.php`), **PHPStan / Larastan** (`phpstan.neon*`, 512M default memory limit), and **Psalm** (`psalm.xml*`).
 
 ### Cmd/Ctrl+Click: Blade components and Livewire
 

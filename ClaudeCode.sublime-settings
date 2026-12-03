@@ -115,6 +115,14 @@
     // When true, splits the window into 2 columns (code left, chat right)
     "claude_side_panel": true,
 
+    // Optional model override used specifically by Cmd+I / Ctrl+I Inline Edit.
+    // Defaults to fast "haiku" on Claude or the active session's model.
+    // "inline_edit_model": "haiku",
+
+    // Optional custom color_scheme for AI output tabs. Leave unset to inherit
+    // your active Sublime color_scheme so pane focus changes never shift colors.
+    // "output_color_scheme": "",
+
     // Smart context: auto-add git-modified files, open files, and current scope
     // to context before each query
     "smart_context_enabled": true,
@@ -129,23 +137,35 @@
     // Environment variables passed to bridge process
     // "env": {},
 
-    // ─── Laravel / PHP ──────────────────────────────────────────────────────
+    // ─── PHP / Laravel / Symfony / Yii ──────────────────────────────────────
 
-    // How to invoke artisan for @artisan. A dockerised app needs the full
-    // command, e.g. "docker compose exec -T app php artisan".
+    // CLI commands for @artisan / @console and Cmd+Shift+E Live App REPL.
+    // For Dockerised apps, prefix with `docker compose exec -T app ...`.
     "artisan_command": "php artisan",
+    "symfony_console_command": "php bin/console",
+    "yii_command": "php yii",
+    "php_command": "php",
 
-    // Seconds before an artisan call is given up on.
+    // Optional override for Cmd+Shift+Y PHP test runner (e.g. Docker wrapper).
+    // Leave empty to auto-detect ./vendor/bin/pest, ./vendor/bin/phpunit,
+    // ./bin/phpunit, or ./vendor/bin/codecept.
+    // "php_test_command": "docker compose exec -T app ./vendor/bin/pest",
+
+    // Seconds before an artisan / console / REPL call is given up on.
     "artisan_timeout": 20,
 
-    // @quality runs whichever of these the project actually configures
-    // (pint.json / phpstan.neon). Set either to false to skip it.
+    // @quality and @branch run whichever of these the project configures
+    // (pint.json, .php-cs-fixer*.php, phpstan.neon*, psalm.xml*).
     "php_pint": true,
+    "php_cs_fixer": true,
     "php_phpstan": true,
+    "php_psalm": true,
 
-    // Override the binaries if they are not in vendor/bin or on PATH.
+    // Override quality tool binaries if they are not in vendor/bin or on PATH.
     // "php_pint_command": "docker compose exec -T app ./vendor/bin/pint",
+    // "php_cs_fixer_command": "docker compose exec -T app ./vendor/bin/php-cs-fixer",
     // "php_phpstan_command": "docker compose exec -T app ./vendor/bin/phpstan",
+    // "php_psalm_command": "docker compose exec -T app ./vendor/bin/psalm",
 
     // Override the level in phpstan.neon for @quality runs only.
     // "php_phpstan_level": 8,
@@ -154,6 +174,6 @@
     // nothing, which reads as a clean result.
     "php_phpstan_memory_limit": "512M",
 
-    // Seconds before a Pint/PHPStan run is given up on.
-    "php_timeout": 120,
+    // Seconds before a Pint/PHP-CS-Fixer/PHPStan/Psalm run is given up on.
+    "php_timeout": 120
 }
