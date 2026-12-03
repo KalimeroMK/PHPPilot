@@ -8,4 +8,5 @@ __pycache__/
 *.sublime-workspace
 .claude_codebase.db
 .idea/
-.terminal-auto.hidden-color-scheme
+ClaudeTerminalAuto.hidden-color-scheme
+ClaudeTerminalPanel.hidden-color-scheme

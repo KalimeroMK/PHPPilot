@@ -37,12 +37,22 @@ _VIEW_SETTINGS = {
 }
 
 
-_LAST_TERMINAL_PALETTE = None
+_LAST_TERMINAL_PALETTE = {}
 
 
-def terminal_color_scheme_for_ui():
+def _is_light_hex(color):
+    c = (color or "").lstrip("#")
+    if len(c) < 6:
+        return False
+    try:
+        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 160
+    except ValueError:
+        return False
+
+
+def terminal_color_scheme_for_ui(force_bg=None, force_fg=None, target_name="ClaudeTerminalAuto.hidden-color-scheme"):
     """Return a terminal color_scheme matching the user's active Sublime color_scheme background."""
-    global _LAST_TERMINAL_PALETTE
     import json
 
     default_scheme = "Packages/ClaudeCode/ClaudeCode.hidden-color-scheme"
@@ -51,21 +61,22 @@ def terminal_color_scheme_for_ui():
         if not isinstance(ui, dict):
             return default_scheme
         palette = ((ui.get("color_scheme") or {}).get("palette")) or {}
-        bg = palette.get("background")
-        fg = palette.get("foreground")
+        bg = force_bg or palette.get("background")
+        fg = force_fg or palette.get("foreground")
         if not (isinstance(bg, str) and isinstance(fg, str) and bg.startswith("#")):
             return default_scheme
 
         pkg_root = os.path.dirname(os.path.abspath(__file__))
-        auto_file = os.path.join(pkg_root, ".terminal-auto.hidden-color-scheme")
+        auto_file = os.path.join(pkg_root, target_name)
+        res_path = "Packages/ClaudeCode/{}".format(target_name)
         sig = (
             bg, fg,
             palette.get("redish"), palette.get("greenish"),
             palette.get("yellowish"), palette.get("bluish"),
             palette.get("purplish"), palette.get("cyanish"),
         )
-        if sig == _LAST_TERMINAL_PALETTE and os.path.isfile(auto_file):
-            return "Packages/ClaudeCode/.terminal-auto.hidden-color-scheme"
+        if _LAST_TERMINAL_PALETTE.get(target_name) == sig and os.path.isfile(auto_file):
+            return res_path
 
         base_file = os.path.join(pkg_root, "ClaudeCode.hidden-color-scheme")
         with open(base_file, "r", encoding="utf-8") as f:
@@ -96,8 +107,8 @@ def terminal_color_scheme_for_ui():
         with open(tmp_file, "w", encoding="utf-8") as f:
             json.dump(scheme, f, indent=2)
         os.replace(tmp_file, auto_file)
-        _LAST_TERMINAL_PALETTE = sig
-        return "Packages/ClaudeCode/.terminal-auto.hidden-color-scheme"
+        _LAST_TERMINAL_PALETTE[target_name] = sig
+        return res_path
     except Exception:
         return default_scheme
 
@@ -121,7 +132,25 @@ def panel_view(window, create=False):
     settings = view.settings()
     for key, value in _VIEW_SETTINGS.items():
         settings.set(key, value)
-    settings.set("color_scheme", terminal_color_scheme_for_ui())
+    scheme = terminal_color_scheme_for_ui()
+    settings.set("color_scheme", scheme)
+    try:
+        st = view.style() if hasattr(view, "style") else {}
+        if isinstance(st, dict):
+            actual_bg = st.get("background")
+            actual_fg = st.get("foreground")
+            if _is_light_hex(actual_bg) and _is_light_hex(actual_fg):
+                dark_fg = (((sublime.ui_info() or {}).get("color_scheme") or {}).get("palette") or {}).get("background") or "#2d2a2e"
+                settings.set(
+                    "color_scheme",
+                    terminal_color_scheme_for_ui(
+                        force_bg=actual_bg,
+                        force_fg=dark_fg,
+                        target_name="ClaudeTerminalPanel.hidden-color-scheme",
+                    ),
+                )
+    except Exception:
+        pass
     return view
 
 
