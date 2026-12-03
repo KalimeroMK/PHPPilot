@@ -20,6 +20,34 @@
         "command": "claude_fix_error_at_cursor"
     },
     {
+        "caption": "Claude: Smart Actions (Alt+Enter)",
+        "command": "claude_php_smart_actions"
+    },
+    {
+        "caption": "Claude: Jump Between Source and Test",
+        "command": "claude_jump_source_test"
+    },
+    {
+        "caption": "Claude: Run PHP Test at Cursor",
+        "command": "claude_run_php_test_at_cursor"
+    },
+    {
+        "caption": "Claude: Run PHP Test File",
+        "command": "claude_run_php_test_file"
+    },
+    {
+        "caption": "Claude: Re-run Last PHP Test",
+        "command": "claude_rerun_last_php_test"
+    },
+    {
+        "caption": "Claude: Run PHP in App (Tinker / Console)",
+        "command": "claude_run_php_in_app"
+    },
+    {
+        "caption": "Claude: Open PHP Scratchpad",
+        "command": "claude_open_php_scratchpad"
+    },
+    {
         "caption": "Claude: Generate PHP Test",
         "command": "claude_generate_php_test"
     },

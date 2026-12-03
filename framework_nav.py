@@ -37,23 +37,9 @@ _TAG_CALL = re.compile(
 
 
 def detect_framework(root, exists=os.path.exists):
-    """laravel | yii2 | None, from marker files in the project root."""
-    if exists(os.path.join(root, "artisan")):
-        return "laravel"
-    if exists(os.path.join(root, "yii")) or exists(os.path.join(root, "yii.bat")):
-        return "yii2"
-    composer = os.path.join(root, "composer.json")
-    if exists(composer):
-        try:
-            with open(composer, encoding="utf-8") as f:
-                body = f.read()
-        except OSError:
-            return None
-        if "yiisoft/yii2" in body:
-            return "yii2"
-        if "laravel/framework" in body:
-            return "laravel"
-    return None
+    """laravel | symfony | yii2 | yii3 | None, from marker files in the project root."""
+    from . import php_frameworks
+    return php_frameworks.detect_php_framework(root, exists=exists)
 
 
 def call_at(text, point):
@@ -80,7 +66,8 @@ def call_at(text, point):
                                               "trans", "trans_choice"):
                 continue
             return name, m.group("arg")
-    return None
+    from . import php_frameworks
+    return php_frameworks.call_at_extended(text, point)
 
 
 def _studly(word):
@@ -116,7 +103,7 @@ def _key_line(path, keys, read):
 
 
 def resolve(kind, arg, root, framework="laravel", exists=os.path.exists,
-            read=None, glob_files=None, list_dir=None):
+            read=None, glob_files=None, list_dir=None, caller_file=None):
     """Candidate targets for a helper string.
 
     Returns a list of {"path": ..., "line": int}; line 0 means "top of file".
@@ -134,6 +121,14 @@ def resolve(kind, arg, root, framework="laravel", exists=os.path.exists,
                 if name in files:
                     hits.append(os.path.join(dirpath, name))
             return hits
+
+    from . import php_frameworks
+    ext_targets = php_frameworks.resolve_extended(
+        kind, arg, root, framework=framework, caller_file=caller_file,
+        exists=exists, read=read, glob_files=glob_files,
+    )
+    if ext_targets:
+        return ext_targets
 
     if kind in ("view",) or kind in _BLADE_DIRECTIVES:
         rel = arg.replace(".", os.sep)
@@ -208,15 +203,9 @@ def resolve(kind, arg, root, framework="laravel", exists=os.path.exists,
         return out
 
     if kind == "route":
-        routes = os.path.join(root, "routes")
-        if not exists(routes):
-            return []
         pat = re.compile(r"""->\s*name\(\s*['"]%s['"]""" % re.escape(arg))
         out = []
-        for name in ("web.php", "api.php", "console.php", "channels.php"):
-            path = os.path.join(routes, name)
-            if not exists(path):
-                continue
+        for path in find_route_files(root, exists=exists):
             try:
                 lines = read(path).splitlines()
             except OSError:
@@ -225,13 +214,6 @@ def resolve(kind, arg, root, framework="laravel", exists=os.path.exists,
                 if pat.search(line):
                     out.append({"path": path, "line": i + 1})
         return out
-
-    if kind in ("render", "renderPartial", "renderAjax") and framework == "yii2":
-        views = os.path.join(root, "views")
-        if not exists(views):
-            return []
-        name = arg.split("/")[-1] + ".php"
-        return [{"path": p, "line": 0} for p in sorted(glob_files(views, name))]
 
     return []
 
@@ -281,18 +263,23 @@ _RELATION = re.compile(
 
 
 def find_model(root, name, walk=None):
-    """Model file for a bare class name. Modular layouts are searched too."""
+    """Model/Entity file for a bare class name across Laravel, Symfony, and Yii."""
     if walk is None:
         walk = os.walk
     wanted = name if name.endswith(".php") else name + ".php"
     hits = []
-    for base in ("app", "src", "models"):
+    for base in ("app", "src", "models", "common/models", "frontend/models", "backend/models"):
         start = os.path.join(root, base)
         for dirpath, _dirs, files in walk(start):
             if wanted in files:
                 hits.append(os.path.join(dirpath, wanted))
-    # prefer paths that look like model directories
-    hits.sort(key=lambda p: (0 if os.sep + "Models" + os.sep in p else 1, len(p)))
+    # prefer paths in Models/ or Entity/ directories
+    hits.sort(
+        key=lambda p: (
+            0 if (os.sep + "Models" + os.sep in p or os.sep + "Entity" + os.sep in p or os.sep + "models" + os.sep in p) else 1,
+            len(p),
+        )
+    )
     return hits[0] if hits else None
 
 
@@ -327,7 +314,8 @@ def model_summary(path, read=None):
             "kind": m.group("kind"),
             "target": (m.group("target") or "").replace("::class", "").lstrip("\\"),
         })
-    return out
+    from . import php_frameworks
+    return php_frameworks.enrich_model_summary(out, src)
 
 
 _ROUTE_CALL = re.compile(
@@ -501,6 +489,10 @@ def route_summary(root, read=None, exists=os.path.exists, walk=None, files=None)
             with open(p, encoding="utf-8", errors="replace") as f:
                 return f.read()
     if files is None:
+        fw = detect_framework(root, exists=exists)
+        if fw == "symfony":
+            from . import php_frameworks
+            return php_frameworks.symfony_routes(root, read=read, walk=walk, exists=exists)
         files = find_route_files(root, walk, exists)
 
     out = []

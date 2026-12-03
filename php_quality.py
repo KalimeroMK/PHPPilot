@@ -175,39 +175,127 @@ def phpstan(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None
     return parsed, ""
 
 
+def php_cs_fixer(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
+                 exists=os.path.exists, fix=False):
+    """What PHP-CS-Fixer (standard in Symfony/Yii) would reformat."""
+    runner = runner or _default_run
+    argv = shlex.split(command) if command else [tool_path(root, "php-cs-fixer", exists)]
+    argv.append("fix")
+    if not fix:
+        argv.append("--dry-run")
+    argv += ["--format=json", "--using-cache=no"]
+    argv += [_rel(root, p) for p in (paths or [])]
+    code, out, err = runner(root, argv, timeout)
+    if code == 127:
+        return None, (err or "php-cs-fixer not found").strip()
+    found = parse_pint(out)
+    # php-cs-fixer exits 0 (clean) or 8 (needs fixing) in dry-run mode
+    if not found and code not in (0, 8):
+        return None, (err or out or "php-cs-fixer failed").strip()
+    return found, ""
+
+
+def parse_psalm(out):
+    """Errors from Psalm's JSON output (`[{file_name, line_from, message, type, severity}]`)."""
+    payload = _json_payload(out)
+    if not isinstance(payload, list):
+        return []
+    errors = []
+    for m in payload:
+        if not isinstance(m, dict):
+            continue
+        if m.get("severity") and m.get("severity") != "error":
+            continue
+        errors.append({
+            "file": m.get("file_name") or m.get("file_path") or "",
+            "line": m.get("line_from"),
+            "message": m.get("message", ""),
+            "identifier": m.get("type", ""),
+        })
+    return errors
+
+
+def psalm(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
+          exists=os.path.exists):
+    """Psalm static analysis findings for the given paths."""
+    runner = runner or _default_run
+    argv = shlex.split(command) if command else [tool_path(root, "psalm", exists)]
+    argv += ["--output-format=json", "--no-progress"]
+    argv += [_rel(root, p) for p in (paths or [])]
+    code, out, err = runner(root, argv, timeout)
+    if code == 127:
+        return None, (err or "psalm not found").strip()
+    parsed = parse_psalm(out)
+    if not parsed and code not in (0, 1, 2):
+        return None, (err or out or "psalm failed").strip()
+    return parsed, ""
+
+
 def check(root, paths=None, settings=None, runner=None, exists=os.path.exists):
     """Run whichever tools the project actually configures.
 
-    Returns {"pint": [...], "phpstan": [...], "skipped": [...], "errors": [...]}.
+    Returns {"pint": [...], "php_cs_fixer": [...], "phpstan": [...], "psalm": [...], "skipped": [...], "errors": [...]}.
     """
     settings = settings or {}
-    result = {"pint": [], "phpstan": [], "skipped": [], "errors": []}
+    result = {
+        "pint": [],
+        "php_cs_fixer": [],
+        "phpstan": [],
+        "psalm": [],
+        "skipped": [],
+        "errors": [],
+    }
 
-    if settings.get("php_pint", True):
-        if has_config(root, ("pint.json", "pint.json.dist"), exists) or \
-                exists(os.path.join(root, "vendor", "bin", "pint")):
-            found, err = pint(root, paths, settings.get("php_pint_command"),
-                              settings.get("php_timeout", DEFAULT_TIMEOUT),
-                              runner, exists)
-            if found is None:
-                result["errors"].append("pint: " + err)
-            else:
-                result["pint"] = found
-        else:
-            result["skipped"].append("pint (no pint.json)")
+    has_pint = has_config(root, ("pint.json", "pint.json.dist"), exists) or \
+        exists(os.path.join(root, "vendor", "bin", "pint"))
+    has_fixer = has_config(root, (".php-cs-fixer.php", ".php-cs-fixer.dist.php"), exists)
 
-    if settings.get("php_phpstan", True):
-        if has_config(root, ("phpstan.neon", "phpstan.neon.dist", "phpstan.dist.neon"), exists):
-            found, err = phpstan(root, paths, settings.get("php_phpstan_command"),
-                                 settings.get("php_timeout", DEFAULT_TIMEOUT),
-                                 runner, exists, settings.get("php_phpstan_level"),
-                                 settings.get("php_phpstan_memory_limit", "512M"))
-            if found is None:
-                result["errors"].append("phpstan: " + err)
-            else:
-                result["phpstan"] = found
+    if settings.get("php_pint", True) and has_pint:
+        found, err = pint(root, paths, settings.get("php_pint_command"),
+                          settings.get("php_timeout", DEFAULT_TIMEOUT),
+                          runner, exists)
+        if found is None:
+            result["errors"].append("pint: " + err)
         else:
-            result["skipped"].append("phpstan (no phpstan.neon)")
+            result["pint"] = found
+    elif settings.get("php_cs_fixer", True) and has_fixer:
+        found, err = php_cs_fixer(root, paths, settings.get("php_cs_fixer_command"),
+                                  settings.get("php_timeout", DEFAULT_TIMEOUT),
+                                  runner, exists)
+        if found is None:
+            result["errors"].append("php-cs-fixer: " + err)
+        else:
+            result["php_cs_fixer"] = found
+    elif settings.get("php_pint", True):
+        result["skipped"].append("pint (no pint.json)")
+
+    has_phpstan = has_config(root, ("phpstan.neon", "phpstan.neon.dist", "phpstan.dist.neon"), exists)
+    has_psalm = has_config(root, ("psalm.xml", "psalm.xml.dist"), exists)
+
+    ran_sa = False
+    if settings.get("php_phpstan", True) and has_phpstan:
+        ran_sa = True
+        found, err = phpstan(root, paths, settings.get("php_phpstan_command"),
+                             settings.get("php_timeout", DEFAULT_TIMEOUT),
+                             runner, exists, settings.get("php_phpstan_level"),
+                             settings.get("php_phpstan_memory_limit", "512M"))
+        if found is None:
+            result["errors"].append("phpstan: " + err)
+        else:
+            result["phpstan"] = found
+
+    if settings.get("php_psalm", True) and has_psalm:
+        ran_sa = True
+        found, err = psalm(root, paths, settings.get("php_psalm_command"),
+                           settings.get("php_timeout", DEFAULT_TIMEOUT),
+                           runner, exists)
+        if found is None:
+            result["errors"].append("psalm: " + err)
+        else:
+            result["psalm"] = found
+
+    if not ran_sa and settings.get("php_phpstan", True):
+        result["skipped"].append("phpstan (no phpstan.neon)")
 
     return result
 
@@ -215,23 +303,25 @@ def check(root, paths=None, settings=None, runner=None, exists=os.path.exists):
 def format_report(result, root="", limit=40):
     """Render a check() result for the prompt."""
     lines = []
-    pint_files = result.get("pint") or []
-    if pint_files:
-        lines.append("[pint] {} file(s) need formatting:".format(len(pint_files)))
-        for f in pint_files[:limit]:
-            fixers = ", ".join(f.get("fixers") or [])
-            lines.append("  {}{}".format(_rel(root, f["file"]) if root else f["file"],
-                                         " — " + fixers if fixers else ""))
-    errors = result.get("phpstan") or []
-    if errors:
-        lines.append("[phpstan] {} error(s):".format(len(errors)))
-        for e in errors[:limit]:
-            where = _rel(root, e["file"]) if root and e.get("file") else e.get("file", "")
-            loc = "{}:{}".format(where, e["line"]) if e.get("line") else where
-            ident = " [{}]".format(e["identifier"]) if e.get("identifier") else ""
-            lines.append("  {} {}{}".format(loc, e["message"], ident))
-        if len(errors) > limit:
-            lines.append("  ... and {} more".format(len(errors) - limit))
+    for style_key, label in (("pint", "pint"), ("php_cs_fixer", "php-cs-fixer")):
+        style_files = result.get(style_key) or []
+        if style_files:
+            lines.append("[{}] {} file(s) need formatting:".format(label, len(style_files)))
+            for f in style_files[:limit]:
+                fixers = ", ".join(f.get("fixers") or [])
+                lines.append("  {}{}".format(_rel(root, f["file"]) if root else f["file"],
+                                             " — " + fixers if fixers else ""))
+    for sa_key, label in (("phpstan", "phpstan"), ("psalm", "psalm")):
+        errors = result.get(sa_key) or []
+        if errors:
+            lines.append("[{}] {} error(s):".format(label, len(errors)))
+            for e in errors[:limit]:
+                where = _rel(root, e["file"]) if root and e.get("file") else e.get("file", "")
+                loc = "{}:{}".format(where, e["line"]) if e.get("line") else where
+                ident = " [{}]".format(e["identifier"]) if e.get("identifier") else ""
+                lines.append("  {} {}{}".format(loc, e["message"], ident))
+            if len(errors) > limit:
+                lines.append("  ... and {} more".format(len(errors) - limit))
     for note in result.get("errors") or []:
         lines.append("[tool error] " + note)
     if not lines:

@@ -98,10 +98,12 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 |---------|---------------------|----------------------|
 | **Backends** | Claude, Codex, Copilot, DeepSeek | + Kimi CLI, Gemini, Ollama, OpenAI |
 | **Context Tools** | Manual add only | Smart Context, `@codebase` TF-IDF search, `@web` DuckDuckGo, auto-related files |
-| **Laravel context** | — | `@model` with real migration columns, `@routes` across modules, `@module` slices, `@artisan`, `@quality`, `@branch` |
-| **Laravel navigation** | — | Cmd+Click on `<x-component>` and `<livewire:…>` tags, clickable `file:line` & `.../short/path` in chat, tool output folding |
+| **PHP Framework Suite** | — | **Laravel, Symfony & Yii2/Yii3**: `@model` (Eloquent, Doctrine `#[ORM]`, Yii ActiveRecord), `@routes` (`routes/*.php`, modules, `#[Route]`, YAML), `@module`, `@artisan`/`@console`, `@quality` (Pint, PHP-CS-Fixer, PHPStan, Psalm), `@branch` |
+| **Live PHP Autocomplete** | — | Zero-RAM `on_query_completions` popup inside `route()`, `view()`, `config()`, `__()`, `<x-…>`, Twig `path()`/`render()`, Yii `Url::to()`/`Yii::t()` |
+| **Framework Navigation** | — | Cmd+Click on Blade, Livewire, Twig, Symfony routes/params, Yii controller views/aliases/routes, plus clickable `file:line` & tool folding in chat |
+| **PhpStorm Workflows** | — | `Alt+Enter` Smart Actions (LSP quick-fixes + AI), `Cmd+Alt+T` Source↔Test jump, `Cmd+Shift+Y` Run Test at Cursor (Pest/PHPUnit/Codeception), `Cmd+Shift+E` Live App REPL / Tinker Scratchpad |
 | **Inline Edit (`Cmd+I`)** | — | In-place editor rewrite with `[✓ Accept]` / `[✕ Reject]` phantom (`Cmd+Enter` / `Esc`) |
-| **Dev Workflows** | — | Slash switcher (`/claude`, `/kimi`, `/gemini`, `/ollama`, `/model`), `Fix Error at Cursor` (`Cmd+Shift+.`), `Review Branch`, `Generate PHP Test` (Pest/PHPUnit) |
+| **Dev Workflows** | — | Slash switcher (`/claude`, `/kimi`, `/gemini`, `/ollama`, `/model`), `Fix Error at Cursor` (`Cmd+Shift+.`), `Review Branch`, `Generate PHP Test` |
 | **MCP Marketplace** | — | 21 curated MCP servers, one-click install |
 | **Skills Marketplace** | — | 27 curated skills (global / per-project) |
 | **Monitoring** | — | Swarm Monitor, Token Usage Graph, Context Gauge |
@@ -115,7 +117,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 845 unit tests, mock Sublime API |
+| **Tests** | Minimal | 868 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -159,7 +161,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | On first run, offers to install the `LSP` package and a language server matched to the project (detected from `composer.json`, `package.json`, `go.mod`, `Cargo.toml`, `pyproject.toml`) |
-| **Comprehensive Test Suite** | 845 unit tests covering all core utilities, running in ~2.3s with a mock Sublime API |
+| **Comprehensive Test Suite** | 868 unit tests covering all core utilities, running in ~2.6s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -304,9 +306,15 @@ All commands available via Command Palette (`Cmd+Shift+P`): type "Claude"
 | **Accept Inline Edit** | `Cmd+Enter` / `Ctrl+Enter` | Accept pending inline edit preview |
 | **Reject Inline Edit** | `Escape` | Revert pending inline edit back to original code |
 | **Fix Error at Cursor** | `Cmd+Shift+.` / `Ctrl+Shift+.` | Send LSP diagnostic (or PHPStan error) at cursor for a surgical fix |
+| **Smart Actions (Alt+Enter)** | `Alt+Enter` | Unified menu of Intelephense LSP quick-fixes + AI Fix + Inline Edit + PHP Test actions |
+| **Jump Between Source and Test** | `Cmd+Alt+T` / `Ctrl+Alt+T` | Toggle between PHP class and its Pest/PHPUnit/Codeception test (or offer to create it) |
+| **Run PHP Test at Cursor** | `Cmd+Shift+Y` / `Ctrl+Shift+Y` | Run the single Pest `it()` / PHPUnit `#[Test]` / Codeception method under cursor in terminal |
+| **Run PHP Test File / Re-run Last** | — | Run the full test file or re-run the last PHP test from anywhere |
+| **Run PHP in App (Tinker / Console)** | `Cmd+Shift+E` / `Ctrl+Shift+E` | Evaluate selected PHP (or Scratchpad) inside booted Laravel/Symfony/Yii app with inline phantom result |
+| **Open PHP Scratchpad** | — | Open an interactive `PHP Scratchpad.php` buffer bound to your project container |
 | **Generate PHP Test** | — | Generate and run Pest or PHPUnit test for active `.php` file |
-| **Review Branch** | — | Review branch diff vs base branch with Pint/PHPStan report |
-| **Go to Definition (Laravel/Yii aware)** | `Cmd+Alt+B` / `Cmd+Click` | Navigate Blade/Livewire/Laravel/Yii strings, else hand off to LSP |
+| **Review Branch** | — | Review branch diff vs base branch with Pint/PHP-CS-Fixer/PHPStan/Psalm report |
+| **Go to Definition (Laravel/Yii aware)** | `Cmd+Alt+B` / `Cmd+Click` | Navigate Blade/Livewire/Twig/Laravel/Symfony/Yii strings, else hand off to LSP |
 | Query | — | Send a query to Claude |
 | Query Selection | — | Query about selected code |
 | Query File | — | Query about current file |
@@ -1351,7 +1359,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**845 tests** covering all core utilities:
+**868 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1516,14 +1524,17 @@ sublime-claude/
 │   ├── commands_terminal.py    # Integrated PTY terminal panel + UI palette sync
 │   └── commands_voice.py       # Voice input commands (macOS only)
 │
-├── Context, Search & PHP/Laravel:
+├── Context, Search & PHP/Laravel/Symfony/Yii:
 │   ├── smart_context.py        # Auto context expansion (git, symbols, scope)
 │   ├── codebase_search.py      # TF-IDF @codebase search (SQLite index)
 │   ├── web_search.py           # DuckDuckGo @web search (no API key)
 │   ├── context_parser.py       # Context menus & @ picker
-│   ├── framework_nav.py        # Laravel/Yii models, routes, modules & Blade nav
+│   ├── framework_nav.py        # Laravel/Symfony/Yii models, routes, modules & nav
+│   ├── php_frameworks.py       # Symfony (Twig, #[Route], Doctrine) & Yii2/Yii3 resolvers
+│   ├── php_completions.py      # Live string-argument autocomplete (routes, views, config, trans)
+│   ├── php_repl.py             # Live Tinker / Symfony Kernel / Yii app evaluator & Scratchpad
 │   ├── laravel_artisan.py      # Live artisan bridge (Docker-ready)
-│   └── php_quality.py          # Project Pint & PHPStan runner
+│   └── php_quality.py          # Pint, PHP-CS-Fixer, PHPStan & Psalm runner
 │
 ├── Backends & Config:
 │   ├── backends.py             # BackendSpec registry (centralized config)

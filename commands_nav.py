@@ -69,7 +69,9 @@ class ClaudeGotoDefinitionCommand(sublime_plugin.TextCommand):
         kind, arg = call
         framework = framework_nav.detect_framework(root) or "laravel"
         try:
-            return framework_nav.resolve(kind, arg, root, framework)
+            return framework_nav.resolve(
+                kind, arg, root, framework, caller_file=self.view.file_name()
+            )
         except Exception as e:
             print("[Claude] framework goto failed for {}({!r}): {}".format(kind, arg, e))
             return []

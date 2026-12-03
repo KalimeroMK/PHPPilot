@@ -5,7 +5,7 @@
         "keys": ["super+alt+b"],
         "command": "claude_goto_definition",
         "context": [
-            { "key": "selector", "operator": "equal", "operand": "source.php" }
+            { "key": "selector", "operator": "equal", "operand": "source.php | text.html.twig | text.html.laravel-blade | text.blade" }
         ]
     },
     {
@@ -36,6 +36,37 @@
         "context": [
             { "key": "setting.claude_output", "operator": "not_equal", "operand": true },
             { "key": "setting.claude_terminal", "operator": "not_equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["alt+enter"],
+        "command": "claude_php_smart_actions",
+        "context": [
+            { "key": "selector", "operator": "equal", "operand": "source.php" },
+            { "key": "auto_complete_visible", "operator": "not_equal", "operand": true },
+            { "key": "setting.claude_output", "operator": "not_equal", "operand": true }
+        ]
+    },
+    {
+        "keys": ["super+alt+t"],
+        "command": "claude_jump_source_test",
+        "context": [
+            { "key": "selector", "operator": "equal", "operand": "source.php" }
+        ]
+    },
+    {
+        "keys": ["super+shift+y"],
+        "command": "claude_run_php_test_at_cursor",
+        "context": [
+            { "key": "selector", "operator": "equal", "operand": "source.php" }
+        ]
+    },
+    {
+        "keys": ["super+shift+e"],
+        "command": "claude_run_php_in_app",
+        "context": [
+            { "key": "selector", "operator": "equal", "operand": "source.php" },
+            { "key": "setting.claude_output", "operator": "not_equal", "operand": true }
         ]
     },
     {

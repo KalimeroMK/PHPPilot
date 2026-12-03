@@ -375,7 +375,7 @@ class SessionQueryMixin:
                 # migrations are the only source for the real column set.
                 try:
                     table = framework_nav.table_name_for(info)
-                    if table:
+                    if table and not info.get("columns"):
                         info["columns"] = framework_nav.table_columns(root, table)
                 except Exception as ce:
                     print("[Claude] @model columns unavailable: {}".format(ce))
@@ -464,8 +464,7 @@ class SessionQueryMixin:
 
         prompt = re.sub(r'@module\s+([A-Za-z_]\w*)', replace_module, prompt)
 
-        # @artisan <sub> -- ground truth from the running app; the static
-        # parsers above stay the default because they work on a broken app
+        # @artisan / @console <sub> -- ground truth from the running app (Laravel, Symfony, or Yii)
         def replace_artisan(match):
             sub = (match.group(1) or "").strip()
             arg = (match.group(2) or "").strip()
@@ -474,28 +473,36 @@ class SessionQueryMixin:
                 return ""
             try:
                 import json
-                from . import laravel_artisan
-                if not laravel_artisan.artisan_available(root):
-                    print("[Claude] @artisan: no artisan in {}".format(root))
-                    return ""
-                command = _setting("artisan_command", "php artisan")
+                from . import laravel_artisan, framework_nav, php_frameworks
+                fw = framework_nav.detect_framework(root) or "laravel"
                 timeout = _setting("artisan_timeout", laravel_artisan.DEFAULT_TIMEOUT)
-                if sub in ("routes", "route", "route:list"):
-                    data, err = laravel_artisan.route_list(root, command, timeout)
-                    body = _format_routes(data) if data else ""
-                elif sub in ("table", "db", "db:table"):
-                    data, err = laravel_artisan.db_table(root, arg, command, timeout)
-                    body = _format_db_table(arg, data) if data else ""
-                elif sub in ("model", "model:show"):
-                    data, err = laravel_artisan.model_show(root, arg, command, timeout)
-                    body = json.dumps(data, indent=2)[:8000] if data else ""
-                elif sub == "about":
-                    data, err = laravel_artisan.about(root, command, timeout)
-                    body = json.dumps(data, indent=2)[:4000] if data else ""
+                if fw in ("symfony", "yii2", "yii3"):
+                    cmd_key = "symfony_console_command" if fw == "symfony" else "yii_command"
+                    body, err = php_frameworks.run_framework_console(
+                        root, fw, sub, arg, _setting(cmd_key, ""), timeout
+                    )
+                    data = body if body else None
                 else:
-                    ok, out, errtext = laravel_artisan.run(
-                        root, ([sub] + arg.split()) if arg else [sub], command, timeout)
-                    data, err, body = (out if ok else None), ("" if ok else errtext), out
+                    if not laravel_artisan.artisan_available(root):
+                        print("[Claude] @artisan: no artisan in {}".format(root))
+                        return ""
+                    command = _setting("artisan_command", "php artisan")
+                    if sub in ("routes", "route", "route:list"):
+                        data, err = laravel_artisan.route_list(root, command, timeout)
+                        body = _format_routes(data) if data else ""
+                    elif sub in ("table", "db", "db:table"):
+                        data, err = laravel_artisan.db_table(root, arg, command, timeout)
+                        body = _format_db_table(arg, data) if data else ""
+                    elif sub in ("model", "model:show"):
+                        data, err = laravel_artisan.model_show(root, arg, command, timeout)
+                        body = json.dumps(data, indent=2)[:8000] if data else ""
+                    elif sub == "about":
+                        data, err = laravel_artisan.about(root, command, timeout)
+                        body = json.dumps(data, indent=2)[:4000] if data else ""
+                    else:
+                        ok, out, errtext = laravel_artisan.run(
+                            root, ([sub] + arg.split()) if arg else [sub], command, timeout)
+                        data, err, body = (out if ok else None), ("" if ok else errtext), out
             except Exception as e:
                 print("[Claude] @artisan error: {}".format(e))
                 return ""
@@ -504,13 +511,13 @@ class SessionQueryMixin:
                 return ""
             self.pending_context.append(ContextItem(
                 kind="file",
-                name="@artisan {}".format(" ".join(x for x in (sub, arg) if x)),
+                name="@console {}".format(" ".join(x for x in (sub, arg) if x)),
                 content=body,
             ))
-            print("[Claude] @artisan {}: added".format(sub))
+            print("[Claude] @console {}: added".format(sub))
             return ""
 
-        prompt = re.sub(r'@artisan\s+([\w:]+)(?:\s+([\w.\-]+))?', replace_artisan, prompt)
+        prompt = re.sub(r'@(?:artisan|console)\s+([\w:]+)(?:\s+([\w.\-]+))?', replace_artisan, prompt)
 
         # @quality [path] -- what the project's own Pint/PHPStan say about the
         # code. LSP diagnostics come from intelephense and know nothing about

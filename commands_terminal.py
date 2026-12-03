@@ -235,22 +235,25 @@ class ClaudeToggleTerminalCommand(sublime_plugin.WindowCommand):
 
 
 class ClaudeTerminalSendCommand(sublime_plugin.WindowCommand):
-    """Type a command into the integrated terminal without focusing it."""
+    """Type or send a command into the integrated terminal without focusing it."""
 
-    def run(self) -> None:
+    def run(self, text: str = None) -> None:
         view = show_panel(self.window, focus=False)
 
-        def on_done(text: str) -> None:
-            text = text.strip()
-            if not text:
+        def on_done(cmd_text: str) -> None:
+            cmd_text = (cmd_text or "").strip()
+            if not cmd_text:
                 return
             terminal = _get_terminal(view)
             if not terminal or not terminal.is_alive():
                 sublime.status_message("Claude: terminal is not running")
                 return
-            send_when_ready(view, text + "\n")
+            send_when_ready(view, cmd_text + "\n")
 
-        self.window.show_input_panel("Terminal:", "", on_done, None, None)
+        if text is not None:
+            on_done(text)
+        else:
+            self.window.show_input_panel("Terminal:", "", on_done, None, None)
 
 
 class ClaudeTerminalRestartCommand(sublime_plugin.WindowCommand):
