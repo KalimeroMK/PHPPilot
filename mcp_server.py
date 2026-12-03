@@ -94,6 +94,15 @@ class MCPSocketServer:
         self.running = False
         self.thread = None
         self._eval_lock = threading.Lock()
+        self._tls = threading.local()
+
+    @property
+    def _caller_view_id(self):
+        return getattr(self._tls, "caller_view_id", None)
+
+    @_caller_view_id.setter
+    def _caller_view_id(self, value):
+        self._tls.caller_view_id = value
 
     def start(self):
         """Start the server in a background thread."""
@@ -178,20 +187,34 @@ class MCPSocketServer:
             view_id = request.get("view_id")  # Caller's view_id from mcp/server.py
 
             result = {"result": None, "error": None}
-            done = threading.Event()
+            stripped_code = code.lstrip()
+            is_blocking_lsp = (not tool) and (
+                stripped_code.startswith("return lsp_")
+                or "lsp_" in stripped_code
+            )
+            if is_blocking_lsp:
+                # lsp_client.request() blocks waiting for LSP's response; running it
+                # inside sublime.set_timeout() freezes Sublime's UI main thread and
+                # deadlocks LSP until timeout. Run directly on this worker thread.
+                try:
+                    result["result"] = self._eval(code, tool, caller_view_id=view_id)
+                except Exception as e:
+                    result["error"] = str(e)
+            else:
+                done = threading.Event()
 
-            def do_eval():
-                with self._eval_lock:
-                    try:
-                        result["result"] = self._eval(code, tool, caller_view_id=view_id)
-                        done.set()
-                    except Exception as e:
-                        result["error"] = str(e)
-                        done.set()
+                def do_eval():
+                    with self._eval_lock:
+                        try:
+                            result["result"] = self._eval(code, tool, caller_view_id=view_id)
+                            done.set()
+                        except Exception as e:
+                            result["error"] = str(e)
+                            done.set()
 
-            sublime.set_timeout(do_eval, 0)
-            timeout = 30
-            done.wait(timeout=timeout)
+                sublime.set_timeout(do_eval, 0)
+                timeout = 30
+                done.wait(timeout=timeout)
 
             # Handle spawn_session wait - poll for initialization
             eval_result = result.get("result")
@@ -283,17 +306,16 @@ class MCPSocketServer:
 
     def _get_window(self):
         """Get the window for the calling session, falling back to active window."""
-        # Cache per-eval invocation (caller_view_id doesn't change within one tool call)
-        cached = getattr(self, '_cached_window', None)
-        cached_vid = getattr(self, '_cached_window_vid', None)
+        cached = getattr(self._tls, 'cached_window', None)
+        cached_vid = getattr(self._tls, 'cached_window_vid', None)
         if cached and cached_vid == self._caller_view_id and cached.is_valid():
             return cached
         if self._caller_view_id:
             for w in sublime.windows():
                 for v in w.views():
                     if v.id() == self._caller_view_id:
-                        self._cached_window = w
-                        self._cached_window_vid = self._caller_view_id
+                        self._tls.cached_window = w
+                        self._tls.cached_window_vid = self._caller_view_id
                         return w
         return sublime.active_window()
 

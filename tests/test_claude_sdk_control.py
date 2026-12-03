@@ -239,6 +239,35 @@ class ClaudeSDKControlProtocolTest(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_query_spawns_process_with_interrupted_false_and_reads_messages(self):
+        async def run():
+            client = ClaudeSDKClient(ClaudeAgentOptions())
+            client._session_id = "22222222-2222-2222-2222-222222222222"
+            proc = FakeProc()
+
+            async def fake_exec(*_args, **_kwargs):
+                proc.stdout.push_json({
+                    "type": "result",
+                    "session_id": "22222222-2222-2222-2222-222222222222",
+                    "duration_ms": 5,
+                    "is_error": False,
+                    "num_turns": 1,
+                    "total_cost_usd": 0.01,
+                })
+                proc.stdout.close()
+                return proc
+
+            with patch("builtins.open", unittest.mock.mock_open()), \
+                 patch("asyncio.create_subprocess_exec", side_effect=fake_exec):
+                await client.query("Hello")
+                msgs = [m async for m in client.receive_messages()]
+
+            self.assertFalse(client._interrupted)
+            self.assertEqual(len(msgs), 1)
+            self.assertIsInstance(msgs[0], ResultMessage)
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

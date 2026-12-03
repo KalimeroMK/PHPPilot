@@ -96,7 +96,7 @@ git clone https://github.com/KalimeroMK/sublime-claude ClaudeCode
 
 | Feature | tommo/sublime-claude | This Extended Version |
 |---------|---------------------|----------------------|
-| **Backends** | Claude, Codex, Copilot, DeepSeek | + Kimi, Ollama, OpenAI |
+| **Backends** | Claude, Codex, Copilot, DeepSeek | + Kimi CLI, Gemini, Ollama, OpenAI |
 | **Context Tools** | Manual add only | Smart Context, `@codebase` TF-IDF search, `@web` DuckDuckGo, auto-related files |
 | **Laravel context** | — | `@model` with real migration columns, `@routes` across modules, `@module` slices, `@artisan`, `@quality` |
 | **Laravel navigation** | — | Cmd+Click on `<x-component>` and `<livewire:…>` tags |
@@ -1443,12 +1443,13 @@ Instead of spawning a new `claude` process for every query, the bridge maintains
 2. **Query** — Each prompt is sent as a JSON line on stdin: `{"type":"user","message":{...}}`
 3. **Read** — A background task reads JSON lines from stdout into an `asyncio.Queue`
 4. **Interrupt** — `SIGKILL` terminates the process; next query starts a fresh one
-5. **Stderr** — Redirected to `/tmp/claude-<uid>/claude_cli_stderr_{session_id}.log` to prevent pipe deadlock
+5. **Stderr** — Redirected to `/tmp/sublime-claude-<uid>/claude_cli_stderr_{session_id}.log` to prevent pipe deadlock
 
 This eliminates the session lock deadlock that occurred when a new `claude --resume` process tried to acquire the lock while the old process still held it.
 
 ### Backends
-- **Kimi/Claude**: `bridge/main.py` — Wraps `claude` CLI v2.1+ with persistent subprocess and bidirectional stdio control protocol
+- **Claude**: `bridge/main.py` — Wraps `claude` CLI v2.1+ with persistent subprocess and bidirectional stdio control protocol
+- **Kimi / Gemini**: `bridge/kimi_main.py` — Wraps `kimi` Code CLI (`kimi-code/*` and `google/gemini-*` models) with tool streaming and `-S` session resume
 - **Ollama/OpenAI**: `bridge/openai_main.py` — Live NDJSON/SSE streaming, tool permissions & guardrails, vision images, TLS verification (`openai_verify_ssl`), and `~/.claude/openai_sessions/` resume persistence
 - **Codex**: `bridge/codex_main.py` — Codex app-server protocol
 - **Copilot**: `bridge/copilot_main.py` — GitHub Copilot SDK
@@ -1696,16 +1697,16 @@ Yes. Set up Ollama (free, local) or DeepSeek (cheaper than Claude):
 ### "Session lock" or queries stalling for 120s
 
 This was fixed by the persistent CLI architecture. If you still see stalls:
-1. Check stderr logs: `tail -f /tmp/claude-$(id -u)/claude_cli_stderr_*.log`
+1. Check stderr logs: `tail -f /tmp/sublime-claude-$(id -u)/claude_cli_stderr_*.log`
 2. Check if the `claude` CLI process is alive: `ps aux | grep claude`
 3. The bridge heartbeat (15s) will auto-restart after 300s of no activity
 4. Manually restart: `Claude: Restart Session`
 
 ### Debug logs
 
-- **Bridge debug log**: `/tmp/claude-<uid>/claude_bridge.log` (auto-rotates at 2MB; `0700` per-user directory)
-- **CLI stderr** (per-session): `/tmp/claude-<uid>/claude_cli_stderr_{session_id}.log`
-- **MCP config** (per-session): `/tmp/claude-<uid>/claude_mcp_servers_{session_id}.json`
+- **Bridge debug log**: `/tmp/sublime-claude-<uid>/claude_bridge.log` (auto-rotates at 2MB; `0700` per-user directory)
+- **CLI stderr** (per-session): `/tmp/sublime-claude-<uid>/claude_cli_stderr_{session_id}.log`
+- **MCP config** (per-session): `/tmp/sublime-claude-<uid>/claude_mcp_servers_{session_id}.json`
 - **Saved sessions**: `~/.claude-sublime/sessions.json`
 - **OpenAI/Ollama transcripts**: `~/.claude/openai_sessions/{session_id}.jsonl`
 

@@ -117,6 +117,22 @@ class MCPSocketServerConcurrencyTest(unittest.TestCase):
         )
         self.assertTrue(slow_out.get("result", {}).get("initialized"))
 
+    def test_lsp_calls_run_off_sublime_set_timeout_to_prevent_ui_deadlock(self):
+        from tests.mock_sublime import sublime
+        set_timeout_called = []
+        orig_set_timeout = sublime.set_timeout
+
+        def spy_set_timeout(fn, ms=0):
+            set_timeout_called.append(True)
+            return orig_set_timeout(fn, ms)
+
+        with patch.object(sublime, "set_timeout", side_effect=spy_set_timeout), \
+             patch.object(ms.lsp_tools, "hover", return_value={"content": "class Foo"}):
+            resp = _send_mcp_request(self.sock_path, {"code": "return lsp_hover('a.php', 1, 1)"})
+
+        self.assertEqual(resp.get("result"), {"content": "class Foo"})
+        self.assertEqual(set_timeout_called, [])
+
 
 if __name__ == "__main__":
     unittest.main()

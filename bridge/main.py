@@ -385,21 +385,26 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
 
 
     def _load_mcp_servers(self, cwd: str) -> dict:
-        """Load MCP servers from global config (~/.claude.json), project config,
-        and built-in sublime MCP server."""
-        servers = {}
+        """Load project MCP servers (.claude/settings.json, .mcp.json) and built-in sublime MCP.
 
-        # 1. Global MCP servers from ~/.claude.json (Claude CLI global config)
-        global_mcp_path = os.path.expanduser("~/.claude.json")
-        if os.path.exists(global_mcp_path):
-            try:
-                with open(global_mcp_path) as f:
-                    global_config = json.load(f)
-                global_servers = global_config.get("mcpServers", {})
-                servers.update(global_servers)
-                _logger.info(f"  Loaded global MCP servers from ~/.claude.json: {list(global_servers.keys())}")
-            except Exception as e:
-                _logger.warning(f"  Failed to load ~/.claude.json: {e}")
+        Global ~/.claude.json / cloud org connectors are intentionally excluded by default
+        (unless settings include_global_mcp=true) because heavy org MCP catalogs can exceed
+        1M tokens of tool schemas on the first turn.
+        """
+        servers = {}
+        settings = load_project_settings(cwd)
+
+        if settings.get("include_global_mcp", False):
+            global_mcp_path = os.path.expanduser("~/.claude.json")
+            if os.path.exists(global_mcp_path):
+                try:
+                    with open(global_mcp_path) as f:
+                        global_config = json.load(f)
+                    global_servers = global_config.get("mcpServers", {})
+                    servers.update(global_servers)
+                    _logger.info(f"  Loaded global MCP servers from ~/.claude.json: {list(global_servers.keys())}")
+                except Exception as e:
+                    _logger.warning(f"  Failed to load ~/.claude.json: {e}")
 
         # 2. Project MCP servers from .claude/settings.json
         if cwd:
@@ -781,6 +786,7 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         self.interrupted = False  # Reset at start of query
         self._got_first_delta = False
         self.query_id = id  # Store for inject_message to know query is active
+        result_sent = False
 
         async def run_query():
             if images:
@@ -815,8 +821,10 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                         continue
                     await self.emit_message(message)
                     if isinstance(message, ResultMessage):
+                        nonlocal result_sent
                         status = "interrupted" if self.interrupted else "complete"
                         send_result(id, {"status": status})
+                        result_sent = True
                         turn_done = True
                         if not self._pending_bg_tasks:
                             break
@@ -828,7 +836,6 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                         break
 
         self.current_task = asyncio.create_task(run_query())
-        result_sent = False
         try:
             await self.current_task
         except asyncio.CancelledError:
@@ -895,8 +902,14 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                 })
             for block in message.content:
                 if isinstance(block, TextBlock):
-                    # Text was already streamed via StreamEvent text_deltas — skip
-                    pass
+                    # Streamed responses already arrived via text_delta; synthetic
+                    # API error messages arrive only here with _got_first_delta=False.
+                    if not self._got_first_delta and block.text:
+                        self._got_first_delta = True
+                        send_notification("message", {
+                            "type": "text_delta",
+                            "text": block.text,
+                        })
                 elif isinstance(block, ToolUseBlock):
                     tool_input = block.input or {}
                     is_bg = bool(tool_input.get("run_in_background") if isinstance(tool_input, dict) else False)

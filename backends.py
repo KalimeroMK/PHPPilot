@@ -78,6 +78,20 @@ def _codex_available() -> bool:
     return bool(shutil.which("codex"))
 
 
+def _kimi_available() -> bool:
+    if shutil.which("kimi"):
+        return True
+    home = os.path.expanduser("~")
+    return any(
+        os.path.isfile(p) and os.access(p, os.X_OK)
+        for p in (
+            os.path.join(home, ".kimi-code", "bin", "kimi"),
+            "/opt/homebrew/bin/kimi",
+            "/usr/local/bin/kimi",
+        )
+    )
+
+
 def _copilot_available() -> bool:
     plugin_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.exists(os.path.join(plugin_dir, "bridge", "copilot_main.py"))
@@ -101,6 +115,36 @@ BACKENDS: Dict[str, BackendSpec] = {
             ("claude-opus-4-5", "Opus 4.5"),
             ("claude-sonnet-4-5", "Sonnet 4.5"),
         ],
+    ),
+    "kimi": BackendSpec(
+        name="kimi",
+        label="Kimi",
+        abbrev="KM",
+        bridge_script="kimi_main.py",
+        fallback_model="kimi-code/kimi-for-coding",
+        default_models=[
+            ("kimi-code/kimi-for-coding", "Kimi K2.8 Preview"),
+            ("kimi-code/k3.1-pro", "Kimi K3.1 Pro"),
+            ("kimi-code/k3", "Kimi K3"),
+            ("kimi-code/kimi-for-coding-highspeed", "Kimi K2.7 Highspeed"),
+        ],
+        available=_kimi_available,
+    ),
+    "gemini": BackendSpec(
+        name="gemini",
+        label="Gemini",
+        abbrev="GM",
+        bridge_script="kimi_main.py",
+        fallback_model="google/gemini-4-carbon",
+        default_models=[
+            ("google/gemini-4-carbon", "Gemini 4 Carbon"),
+            ("google/gemini-4-neon", "Gemini 4 Neon"),
+            ("google/gemini-3.8-flash", "Gemini 3.8 Flash"),
+            ("google/gemini-3.1-pro-preview", "Gemini 3.1 Pro Preview"),
+            ("google/gemini-2.5-pro", "Gemini 2.5 Pro"),
+            ("google/gemini-2.5-flash", "Gemini 2.5 Flash"),
+        ],
+        available=_kimi_available,
     ),
     "codex": BackendSpec(
         name="codex",

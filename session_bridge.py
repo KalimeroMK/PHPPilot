@@ -84,17 +84,22 @@ class BridgeManager:
         # Sync sublime project retain content to file for hook
         self._sync_project_retain()
 
-        # Claude/Kimi API settings from Sublime config → passed as env vars to claude CLI
-        if s.backend in ("claude", "kimi", "default", ""):
-            api_key = settings.get("anthropic_api_key")
-            if api_key:
-                env["ANTHROPIC_API_KEY"] = api_key
-            base_url = settings.get("anthropic_base_url")
-            if base_url:
-                env["ANTHROPIC_BASE_URL"] = base_url
-            model = settings.get("anthropic_model")
-            if model:
-                env["ANTHROPIC_MODEL"] = model
+        # Claude API settings from Sublime config → passed as env vars to claude CLI.
+        # Do not let a legacy Kimi base_url override hijack real Claude models
+        # (opus/sonnet/haiku/claude-*) away from a claude.ai subscription.
+        if s.backend in ("claude", "default", ""):
+            base_url = settings.get("anthropic_base_url") or ""
+            effective_model = (s.profile.get("model") if s.profile else None) or default_model or ""
+            is_kimi_override = "kimi." in base_url.lower() and not effective_model.startswith("kimi")
+            if not is_kimi_override:
+                api_key = settings.get("anthropic_api_key")
+                if api_key:
+                    env["ANTHROPIC_API_KEY"] = api_key
+                if base_url:
+                    env["ANTHROPIC_BASE_URL"] = base_url
+                model = settings.get("anthropic_model")
+                if model:
+                    env["ANTHROPIC_MODEL"] = model
 
         # Apply backend-specific env. static_env is always defaults; dynamic_env
         # returns (overwrite, defaults) — overwrite always wins, defaults use setdefault.

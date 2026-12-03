@@ -20,7 +20,7 @@ from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Union
 
 def _runtime_dir() -> str:
     if hasattr(os, "getuid"):
-        path = f"/tmp/claude-{os.getuid()}"
+        path = f"/tmp/sublime-claude-{os.getuid()}"
     else:
         path = os.path.join(tempfile.gettempdir(), "sublime-claude")
     os.makedirs(path, mode=0o700, exist_ok=True)
@@ -304,6 +304,8 @@ class ClaudeSDKClient:
 
         if self.options.extra_args:
             for key, val in self.options.extra_args.items():
+                if key == "session-id":
+                    continue
                 arg_name = f"--{key}"
                 if isinstance(val, list):
                     for v in val:
@@ -315,7 +317,7 @@ class ClaudeSDKClient:
             mcp_path = os.path.join(self._rt_dir, f"claude_mcp_servers_{self._session_id}.json")
             with open(mcp_path, "w") as f:
                 json.dump({"mcpServers": self.options.mcp_servers}, f)
-            cmd.extend(["--mcp-config", mcp_path])
+            cmd.extend(["--mcp-config", mcp_path, "--strict-mcp-config"])
 
         if self.options.agents:
             agents_json = json.dumps(self.options.agents)
@@ -335,9 +337,6 @@ class ClaudeSDKClient:
         if proc_alive and reader_alive:
             return  # Process is healthy
 
-        self._interrupted = False
-        self._write_lock = None
-
         # Drain stale queue messages (e.g. None sentinel from dead reader)
         while not self._message_queue.empty():
             try:
@@ -346,6 +345,8 @@ class ClaudeSDKClient:
                 break
 
         await self._kill_process()
+        self._interrupted = False
+        self._write_lock = None
 
         cwd = self.options.cwd or os.getcwd()
         cmd = self._build_cmd()
@@ -460,6 +461,12 @@ class ClaudeSDKClient:
                     break
                 chunk = await self._proc.stdout.read(65536)
                 if not chunk:
+                    if self._proc:
+                        try:
+                            await asyncio.wait_for(self._proc.wait(), timeout=1.0)
+                        except Exception:
+                            pass
+                        self._log(f"stdout EOF, returncode={self._proc.returncode}")
                     # Process any remaining data in buffer
                     if buffer.strip():
                         try:

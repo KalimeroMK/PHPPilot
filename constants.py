@@ -6,7 +6,7 @@ import tempfile
 
 def _ensure_runtime_dir() -> str:
     if hasattr(os, "getuid"):
-        path = "/tmp/claude-{}".format(os.getuid())
+        path = "/tmp/sublime-claude-{}".format(os.getuid())
     else:
         path = os.path.join(tempfile.gettempdir(), "sublime-claude")
     os.makedirs(path, mode=0o700, exist_ok=True)

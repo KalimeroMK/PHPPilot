@@ -721,6 +721,8 @@ class Bridge(BaseBridge):
                 except ValueError:
                     continue
                 msg = chunk.get("message") or {}
+                if msg.get("thinking"):
+                    send_notification("message", {"type": "thinking", "thinking": msg["thinking"]})
                 piece = msg.get("content") or ""
                 if piece:
                     delta = filt.feed(piece)

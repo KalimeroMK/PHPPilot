@@ -287,37 +287,56 @@ class ClaudeCodeStartWithBackendCommand(sublime_plugin.WindowCommand):
         settings = sublime.load_settings("ClaudeCode.sublime-settings")
         self._settings = settings
 
-        # Build list of available backends
         items = [
-            ["Kimi (Claude CLI)", "Default cloud model — fastest for coding"],
-            ["Claude Opus", "Most capable model for complex tasks"],
-            ["Claude Sonnet", "Balanced speed and capability"],
-            ["Claude Haiku", "Fastest, good for simple tasks"],
+            ["Claude Sonnet", "Claude subscription — balanced speed and capability"],
+            ["Claude Opus", "Claude subscription — most capable for complex tasks"],
+            ["Claude Haiku", "Claude subscription — fastest"],
         ]
         self._backends = [
-            ("claude", "kimi-for-coding"),
-            ("claude", "opus"),
             ("claude", "sonnet"),
+            ("claude", "opus"),
             ("claude", "haiku"),
         ]
 
-        # Add Ollama models if available
+        if backends.is_available("kimi"):
+            items.extend([
+                ["Kimi K2.8 Preview", "Kimi Code subscription — default coding model"],
+                ["Kimi K3.1 Pro", "Kimi Code subscription — flagship reasoning"],
+                ["Kimi K2.7 Highspeed", "Kimi Code subscription — low-latency coding"],
+            ])
+            self._backends.extend([
+                ("kimi", "kimi-code/kimi-for-coding"),
+                ("kimi", "kimi-code/k3.1-pro"),
+                ("kimi", "kimi-code/kimi-for-coding-highspeed"),
+            ])
+        else:
+            items.append(["Kimi (Anthropic API)", "Kimi via anthropic_base_url"])
+            self._backends.append(("claude", "kimi-for-coding"))
+
+        if backends.is_available("gemini"):
+            items.extend([
+                ["Gemini 4 Carbon", "Google Gemini subscription — default"],
+                ["Gemini 3.8 Flash", "Google Gemini subscription — fast multimodal"],
+                ["Gemini 2.5 Pro", "Google Gemini subscription — deep reasoning"],
+            ])
+            self._backends.extend([
+                ("gemini", "google/gemini-4-carbon"),
+                ("gemini", "google/gemini-3.8-flash"),
+                ("gemini", "google/gemini-2.5-pro"),
+            ])
+
         oai_url = settings.get("openai_base_url") or ""
         oai_model = settings.get("openai_model") or ""
         if oai_url:
-            items.append([f"Ollama: {oai_model or 'default'}", f"Local @ {oai_url}"])
+            items.append([f"Ollama / OpenAI: {oai_model or 'default'}", f"Endpoint @ {oai_url}"])
             self._backends.append(("openai", None))
 
-        # Add DeepSeek if configured
-        ds_key = settings.get("deepseek_api_key")
-        if ds_key:
+        if backends.is_available("deepseek"):
             items.append(["DeepSeek", "Anthropic-compatible API"])
             self._backends.append(("deepseek", None))
 
-        # Add Codex if available
-        import shutil
-        if shutil.which("codex"):
-            items.append(["OpenAI Codex", "OpenAI's Codex CLI"])
+        if backends.is_available("codex"):
+            items.append(["OpenAI Codex", "OpenAI Codex CLI"])
             self._backends.append(("codex", None))
 
         self.window.show_quick_panel(items, self._on_select)
@@ -326,20 +345,8 @@ class ClaudeCodeStartWithBackendCommand(sublime_plugin.WindowCommand):
         if idx < 0:
             return
         backend, model = self._backends[idx]
-        if backend == "openai":
-            create_session(self.window, backend="openai")
-        elif backend == "deepseek":
-            create_session(self.window, backend="deepseek")
-        elif backend == "codex":
-            create_session(self.window, backend="codex")
-        else:
-            # Claude backend with specific model override
-            if model:
-                # Create a temporary profile with this model
-                profile = {"model": model}
-                create_session(self.window, backend="claude", profile=profile)
-            else:
-                create_session(self.window, backend="claude")
+        profile = {"model": model} if model else None
+        create_session(self.window, backend=backend, profile=profile)
 
 
 
