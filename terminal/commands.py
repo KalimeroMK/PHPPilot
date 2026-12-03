@@ -36,7 +36,8 @@ class ClaudeTerminalOpenCommand(sublime_plugin.WindowCommand):
         view.settings().set("draw_unicode_white_space", False)
         view.settings().set("draw_indent_guides", False)
         view.settings().set("scroll_past_end", True)
-        view.settings().set("color_scheme", "Packages/ClaudeCode/ClaudeCode.hidden-color-scheme")
+        from ..commands_terminal import terminal_color_scheme_for_ui
+        view.settings().set("color_scheme", terminal_color_scheme_for_ui())
 
         if not cwd and self.window.folders():
             cwd = self.window.folders()[0]

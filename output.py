@@ -109,7 +109,12 @@ class OutputView(PlanUIRendererMixin, PermissionUIRendererMixin, QuestionUIRende
         )
         try:
             self.view.assign_syntax("Packages/ClaudeCode/ClaudeOutput.sublime-syntax")
-            self.view.settings().set("color_scheme", "Packages/ClaudeCode/ClaudeOutput.hidden-tmTheme")
+            custom_scheme = (
+                sublime.load_settings("ClaudeOutput.sublime-settings").get("color_scheme")
+                or settings.get("output_color_scheme")
+            )
+            if custom_scheme:
+                self.view.settings().set("color_scheme", custom_scheme)
         except Exception as e:
             print(f"[Claude] Error setting syntax/theme: {e}")
 

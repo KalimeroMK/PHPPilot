@@ -152,7 +152,6 @@ BACKENDS: Dict[str, BackendSpec] = {
         abbrev="CX",
         bridge_script="codex_main.py",
         fallback_model="gpt-5.5",
-        theme="Packages/ClaudeCode/ClaudeOutput-codex.hidden-tmTheme",
         default_models=[
             ("gpt-5.5", "GPT-5.5"),
             ("gpt-5.4", "GPT-5.4"),
@@ -168,7 +167,6 @@ BACKENDS: Dict[str, BackendSpec] = {
         abbrev="CP",
         bridge_script="copilot_main.py",
         fallback_model="claude-sonnet-4-6",
-        theme="Packages/ClaudeCode/ClaudeOutput-copilot.hidden-tmTheme",
         default_models=[
             ("claude-sonnet-4-6", "Sonnet 4.6"),
             ("claude-opus-4-7", "Opus 4.7"),

@@ -37,6 +37,71 @@ _VIEW_SETTINGS = {
 }
 
 
+_LAST_TERMINAL_PALETTE = None
+
+
+def terminal_color_scheme_for_ui():
+    """Return a terminal color_scheme matching the user's active Sublime color_scheme background."""
+    global _LAST_TERMINAL_PALETTE
+    import json
+
+    default_scheme = "Packages/ClaudeCode/ClaudeCode.hidden-color-scheme"
+    try:
+        ui = sublime.ui_info() if hasattr(sublime, "ui_info") else {}
+        if not isinstance(ui, dict):
+            return default_scheme
+        palette = ((ui.get("color_scheme") or {}).get("palette")) or {}
+        bg = palette.get("background")
+        fg = palette.get("foreground")
+        if not (isinstance(bg, str) and isinstance(fg, str) and bg.startswith("#")):
+            return default_scheme
+
+        pkg_root = os.path.dirname(os.path.abspath(__file__))
+        auto_file = os.path.join(pkg_root, ".terminal-auto.hidden-color-scheme")
+        sig = (
+            bg, fg,
+            palette.get("redish"), palette.get("greenish"),
+            palette.get("yellowish"), palette.get("bluish"),
+            palette.get("purplish"), palette.get("cyanish"),
+        )
+        if sig == _LAST_TERMINAL_PALETTE and os.path.isfile(auto_file):
+            return "Packages/ClaudeCode/.terminal-auto.hidden-color-scheme"
+
+        base_file = os.path.join(pkg_root, "ClaudeCode.hidden-color-scheme")
+        with open(base_file, "r", encoding="utf-8") as f:
+            scheme = json.load(f)
+
+        vars_map = scheme.setdefault("variables", {})
+        vars_map["background"] = bg
+        vars_map["foreground"] = fg
+        vars_map["caret"] = fg
+        vars_map["block_caret"] = fg
+        for pal_key, var_keys in (
+            ("redish", ("red", "light_red")),
+            ("greenish", ("green", "light_green")),
+            ("yellowish", ("brown", "light_brown")),
+            ("bluish", ("blue", "light_blue")),
+            ("purplish", ("magenta", "light_magenta")),
+            ("cyanish", ("cyan", "light_cyan")),
+        ):
+            val = palette.get(pal_key)
+            if isinstance(val, str) and val.startswith("#"):
+                for vk in var_keys:
+                    vars_map[vk] = val
+
+        globals_map = scheme.setdefault("globals", {})
+        globals_map["background"] = bg
+
+        tmp_file = auto_file + ".tmp"
+        with open(tmp_file, "w", encoding="utf-8") as f:
+            json.dump(scheme, f, indent=2)
+        os.replace(tmp_file, auto_file)
+        _LAST_TERMINAL_PALETTE = sig
+        return "Packages/ClaudeCode/.terminal-auto.hidden-color-scheme"
+    except Exception:
+        return default_scheme
+
+
 def _get_terminal(view):
     from .terminal.terminal import Terminal
     return Terminal.from_id(view.id()) if view else None
@@ -56,6 +121,7 @@ def panel_view(window, create=False):
     settings = view.settings()
     for key, value in _VIEW_SETTINGS.items():
         settings.set(key, value)
+    settings.set("color_scheme", terminal_color_scheme_for_ui())
     return view
 
 

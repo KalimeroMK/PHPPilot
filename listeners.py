@@ -382,16 +382,15 @@ class ClaudeOutputEventListener(sublime_plugin.ViewEventListener):
         # Reset active states
         session.output.reset_active_states()
 
-        # Re-apply backend-specific background color
-        backend = view.settings().get(BACKEND_SETTING)
-        if backend:
-            backend_themes = {
-                "codex": "Packages/ClaudeCode/ClaudeOutput-codex.hidden-tmTheme",
-                "copilot": "Packages/ClaudeCode/ClaudeOutput-copilot.hidden-tmTheme",
-            }
-            theme = backend_themes.get(backend)
-            if theme:
-                view.settings().set("color_scheme", theme)
+        # Respect user's active color_scheme unless an explicit output_color_scheme is set
+        custom_scheme = (
+            sublime.load_settings("ClaudeOutput.sublime-settings").get("color_scheme")
+            or sublime.load_settings("ClaudeCode.sublime-settings").get("output_color_scheme")
+        )
+        if custom_scheme:
+            view.settings().set("color_scheme", custom_scheme)
+        else:
+            view.settings().erase("color_scheme")
 
         # If we have a session_id, sleep it. Otherwise auto-reconnect (old behavior).
         if resume_id:
