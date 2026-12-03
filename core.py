@@ -45,6 +45,12 @@ def plugin_loaded() -> None:
         sublime._claude_sessions = {}
 
     _disable_inactive_sheet_dimming_unless_user_set()
+    try:
+        sublime.load_settings("Preferences.sublime-settings").add_on_change(
+            "phppilot_inactive_dimming", _disable_inactive_sheet_dimming_unless_user_set
+        )
+    except Exception:
+        pass
 
     # Record Sublime's async worker so lsp_client can refuse to block it.
     # LSP delivers request responses on that thread; blocking it means the

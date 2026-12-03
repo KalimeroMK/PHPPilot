@@ -311,8 +311,8 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         if sandbox:
             options_dict["sandbox"] = sandbox
             _bridge_log(f"  sandbox enabled: {sandbox}\n")
-        # Add MCP servers if found
-        if mcp_servers:
+        # Add MCP servers if found (skip when explicitly running chat-only tools_enabled=False)
+        if mcp_servers and options_dict["tools_enabled"]:
             options_dict["mcp_servers"] = mcp_servers
 
         # Add agents if found

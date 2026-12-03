@@ -392,11 +392,8 @@ class ClaudeOutputEventListener(sublime_plugin.ViewEventListener):
         else:
             view.settings().erase("color_scheme")
 
-        # If we have a session_id, sleep it. Otherwise auto-reconnect (old behavior).
-        if resume_id:
-            session._apply_sleep_ui()
-        else:
-            session.start(resume_session_at=resume_session_at)
+        # Always keep reconnected orphaned tabs sleeping until user presses Enter or Wake
+        session._apply_sleep_ui()
 
         # Clear reconnecting flag
         view.settings().erase("claude_reconnecting")

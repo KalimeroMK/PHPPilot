@@ -120,6 +120,17 @@ class CompactAndContextBugsTest(unittest.TestCase):
         self.assertFalse(ds.output.current.working)
         ds.output._render_current.assert_called()
 
+    def test_tools_enabled_false_only_disables_openai_unless_claude_tools_enabled_explicitly_false(self):
+        sb = load("session_bridge")
+        # User set "tools_enabled": false for local Ollama model -> must NOT cripple Claude/Kimi native tools!
+        s_dict = {"tools_enabled": False}
+        self.assertFalse(sb.resolve_tools_enabled_for_backend(s_dict, "openai"))
+        self.assertTrue(sb.resolve_tools_enabled_for_backend(s_dict, "claude"))
+        self.assertTrue(sb.resolve_tools_enabled_for_backend(s_dict, "kimi"))
+
+        # Explicit claude_tools_enabled: False disables Claude tools too
+        self.assertFalse(sb.resolve_tools_enabled_for_backend({"claude_tools_enabled": False}, "claude"))
+
 
 if __name__ == "__main__":
     unittest.main()

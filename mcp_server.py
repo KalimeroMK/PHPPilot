@@ -411,5 +411,9 @@ class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin
         else:
             code = "__result__ = None\n{}".format(code)
 
-        exec(code, exec_globals)
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            compiled = compile(code, "<sublime_eval>", "exec")
+            exec(compiled, exec_globals)
         return exec_globals.get("__result__")

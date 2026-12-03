@@ -35,6 +35,21 @@ def _prompt_for_model(window, backend, falling_back_to):
         window.run_command("claude_settings")
 
 
+def resolve_tools_enabled_for_backend(settings, backend):
+    """Resolve tool availability per backend so Ollama `tools_enabled: false` never cripples Claude/Kimi."""
+    if backend == "openai":
+        val = settings.get("openai_tools_enabled")
+        if isinstance(val, bool):
+            return val
+        fallback = settings.get("tools_enabled", True)
+        return fallback if isinstance(fallback, bool) else True
+
+    explicit_claude = settings.get("claude_tools_enabled")
+    if isinstance(explicit_claude, bool):
+        return explicit_claude
+    return True
+
+
 class BridgeManager:
     """Manages the bridge process lifecycle for a Session."""
 
@@ -154,7 +169,7 @@ class BridgeManager:
             "cwd": s._cwd(),
             "additional_dirs": additional_dirs,
             "allowed_tools": allowed_tools,
-            "tools_enabled": settings.get("tools_enabled", True),
+            "tools_enabled": resolve_tools_enabled_for_backend(settings, s.backend),
             "request_timeout": settings.get("request_timeout", 600),
             "openai_verify_ssl": settings.get("openai_verify_ssl", True),
             "permission_mode": permission_mode,

@@ -82,10 +82,11 @@
     // Options: "default", "acceptEdits", "plan", "bypassPermissions"
     "permission_mode": "acceptEdits",
 
-    // Send agentic tools (Read/Write/Edit/Bash/Glob/Grep) to the model.
-    // Set false for a chat-only session — some local models (abliterated /
-    // thinking ones) garble plain code generation when tools are attached,
-    // so turning tools off gives clean code output from them.
+    // Send agentic tools to OpenAI / Ollama local models. Set false for
+    // abliterated / thinking local models that garble plain code output when
+    // tool schemas are attached. Native CLI agents (Claude / Kimi / Gemini)
+    // always keep their fast built-in Read/Edit/Bash tools unless
+    // "claude_tools_enabled": false is explicitly set.
     "tools_enabled": true,
 
     // Seconds to wait for one model response before giving up. A slow local
