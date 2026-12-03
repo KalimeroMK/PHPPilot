@@ -38,14 +38,16 @@ def _detect_formatter_argv(root, target_arg, settings, exists=os.path.exists):
         or exists(os.path.join(root, "vendor", "bin", "pint"))
     )
     if has_pint and settings.get("php_pint", True):
-        cmd_str = settings.get("php_pint_command")
+        raw_cmd = settings.get("php_pint_command")
+        cmd_str = raw_cmd.strip() if isinstance(raw_cmd, str) else ""
         argv = shlex.split(cmd_str) if cmd_str else [php_quality.tool_path(root, "pint", exists)]
         argv += [target_arg, "--quiet"]
         return "pint", argv, bool(cmd_str and "docker" in cmd_str)
 
     has_fixer = php_quality.has_config(root, (".php-cs-fixer.php", ".php-cs-fixer.dist.php"), exists)
     if has_fixer and settings.get("php_cs_fixer", True):
-        cmd_str = settings.get("php_cs_fixer_command")
+        raw_cmd = settings.get("php_cs_fixer_command")
+        cmd_str = raw_cmd.strip() if isinstance(raw_cmd, str) else ""
         argv = shlex.split(cmd_str) if cmd_str else [php_quality.tool_path(root, "php-cs-fixer", exists)]
         argv += ["fix", target_arg, "--quiet", "--using-cache=no"]
         return "php-cs-fixer", argv, bool(cmd_str and "docker" in cmd_str)
