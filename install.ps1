@@ -1,9 +1,9 @@
 # PHPPilot — One-command installer for Sublime Text 4 (Windows PowerShell)
 # Usage:
-#   irm https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.ps1 | iex
 
 $ErrorActionPreference = "Stop"
-$RepoUrl = if ($env:PHPPILOT_REPO_URL) { $env:PHPPILOT_REPO_URL } else { "https://github.com/KalimeroMK/sublime-claude.git" }
+$RepoUrl = if ($env:PHPPILOT_REPO_URL) { $env:PHPPILOT_REPO_URL } else { "https://github.com/KalimeroMK/PHPPilot.git" }
 $PackagesDir = if ($env:SUBLIME_PACKAGES_DIR) { $env:SUBLIME_PACKAGES_DIR } else { Join-Path $env:APPDATA "Sublime Text\Packages" }
 $TargetDir = Join-Path $PackagesDir "PHPPilot"
 $UserDir = Join-Path $PackagesDir "User"

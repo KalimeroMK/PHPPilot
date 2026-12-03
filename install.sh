@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # PHPPilot — One-command installer for Sublime Text 4 (macOS & Linux)
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.sh | bash
 set -euo pipefail
 
-REPO_URL="${PHPPILOT_REPO_URL:-https://github.com/KalimeroMK/sublime-claude.git}"
+REPO_URL="${PHPPILOT_REPO_URL:-https://github.com/KalimeroMK/PHPPilot.git}"
 PKG_NAME="PHPPilot"
 LOCAL_SRC=""
 

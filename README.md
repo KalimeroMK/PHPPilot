@@ -4,7 +4,7 @@ A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE
 
 **Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 885 unit tests.
 
-**Repository:** https://github.com/KalimeroMK/sublime-claude
+**Repository:** https://github.com/KalimeroMK/PHPPilot
 
 ---
 
@@ -63,17 +63,17 @@ Install in 10 seconds with a single command (auto-configures `PHPPilot`, `Packag
 
 ```bash
 # macOS & Linux:
-curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell):
-irm https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.ps1 | iex
 ```
 
 Or via **Sublime Package Control**:
 - **Official Channel:** `Cmd+Shift+P` → `Package Control: Install Package` → **`PHPPilot`**
-- **Direct GitHub Repo (instant):** `Cmd+Shift+P` → `Package Control: Add Repository` → `https://github.com/KalimeroMK/sublime-claude` → `Package Control: Install Package`
+- **Direct GitHub Repo (instant):** `Cmd+Shift+P` → `Package Control: Add Repository` → `https://github.com/KalimeroMK/PHPPilot` → `Package Control: Install Package`
 
 Then open Sublime Text 4:
 1. Open your PHP / Laravel / Symfony / Yii folder (`PHPPilot` offers 1-click install if any LSP or Blade/Twig package is missing).
@@ -236,12 +236,12 @@ Installs `PHPPilot` into Sublime's `Packages/PHPPilot` folder, registers `LSP` +
 
 ```bash
 # macOS & Linux
-curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.sh | bash
 ```
 
 ```powershell
 # Windows PowerShell
-irm https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.ps1 | iex
 ```
 
 Update anytime from inside Sublime via `Cmd+Shift+P` → **`PHPPilot: Update Plugin`** (or re-run the command above).
@@ -249,7 +249,7 @@ Update anytime from inside Sublime via `Cmd+Shift+P` → **`PHPPilot: Update Plu
 ### Option 2: Sublime Package Control
 
 1. `Cmd+Shift+P` / `Ctrl+Shift+P` → **`Package Control: Install Package`** → **`PHPPilot`**
-   *(Before the official channel PR merges, run `Package Control: Add Repository` → `https://github.com/KalimeroMK/sublime-claude` first. See [`packaging/SUBMISSION.md`](packaging/SUBMISSION.md) for the channel entry.)*
+   *(Before the official channel PR merges, run `Package Control: Add Repository` → `https://github.com/KalimeroMK/PHPPilot` first. See [`packaging/SUBMISSION.md`](packaging/SUBMISSION.md) for the channel entry.)*
 
 ### Option 3: Manual Git Clone / Symlink
 
@@ -1672,7 +1672,7 @@ Most popular schemes (Monokai, Mariana, One Dark) support these out of the box.
 
 1. Backup your sessions: `cp .sessions.json ~/.claude-sublime/sessions.json` (or let the plugin auto-migrate `.sessions.json` on first start)
 2. Remove the old plugin: `rm -rf "Packages/sublime-claude"`
-3. Install PHPPilot: `curl -fsSL https://raw.githubusercontent.com/KalimeroMK/sublime-claude/main/install.sh | bash` (or `git clone https://github.com/KalimeroMK/sublime-claude PHPPilot`)
+3. Install PHPPilot: `curl -fsSL https://raw.githubusercontent.com/KalimeroMK/PHPPilot/main/install.sh | bash` (or `git clone https://github.com/KalimeroMK/PHPPilot PHPPilot`)
 4. Copy your API keys from old settings to new settings file
 
 ### Can I use this without Claude API?

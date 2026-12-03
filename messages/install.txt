@@ -7,7 +7,7 @@ Symfony, and Yii2/Yii3 IDE powered by multi-model AI (Claude, Kimi, Gemini,
 Ollama, OpenAI, DeepSeek, Codex, Copilot) and LSP-intelephense.
 
 Built on top of tommo/sublime-claude (MIT License).
-Repository: https://github.com/KalimeroMK/sublime-claude
+Repository: https://github.com/KalimeroMK/PHPPilot
 
 Quick Start
 -----------

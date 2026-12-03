@@ -18,5 +18,5 @@ Everything required by Package Control is already configured in the repository r
 Before the official channel PR is merged, anyone can install `PHPPilot` via Package Control in 10 seconds:
 
 1. `Cmd+Shift+P` / `Ctrl+Shift+P` -> **`Package Control: Add Repository`**
-2. Paste: `https://github.com/KalimeroMK/sublime-claude`
+2. Paste: `https://github.com/KalimeroMK/PHPPilot`
 3. `Cmd+Shift+P` / `Ctrl+Shift+P` -> **`Package Control: Install Package`** -> **`PHPPilot`** *(note: `Add Repository` uses the GitHub repo name unless renamed to `PHPPilot`, while the official channel uses `"name": "PHPPilot"`).*
