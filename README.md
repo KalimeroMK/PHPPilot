@@ -2,7 +2,7 @@
 
 A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE & multi-model AI assistant for Sublime Text 4 — powered by [Kimi](https://kimi.ai/), [Google Gemini](https://deepmind.google/technologies/gemini/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), [DeepSeek](https://api-docs.deepseek.com/), and `LSP-intelephense`.
 
-**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 1072 unit tests.
+**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 1074 unit tests.
 
 **Repository:** https://github.com/KalimeroMK/PHPPilot
 
@@ -113,7 +113,7 @@ Then open Sublime Text 4:
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 1072 unit tests, mock Sublime API |
+| **Tests** | Minimal | 1074 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -157,7 +157,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | Auto-detects opened folders/files and offers one-click install of `LSP`, `LSP-intelephense` (`composer.json`), `Laravel Blade` (`artisan`), `PHP-Twig` (`bin/console`), `LSP-typescript`, `LSP-pyright`, `LSP-gopls`, `LSP-rust-analyzer` (auto-bootstrapping Package Control on fresh Sublime installs) |
-| **Comprehensive Test Suite** | 1072 unit tests covering all core utilities, running in ~6s with a mock Sublime API |
+| **Comprehensive Test Suite** | 1074 unit tests covering all core utilities, running in ~6s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -1410,7 +1410,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**1072 tests** covering all core utilities:
+**1074 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1446,6 +1446,8 @@ python3 -m unittest discover tests/          # add -v for per-test output
 - That every plugin-host module still parses as Python 3.8
 - That every command named in the palette, the menus and the keymaps is a
   class Sublime will actually register, and that none is registered twice
+- That the node check is answered by injected lookups, so a CI runner with its
+  own node cannot pass a test that asked for a machine without one
 - Namespace on move: the psr-4 lookup, that a longer class name with the same
   prefix is not rewritten, that a root `\\` survives, and that the file's own
   composer.json wins over another open project's

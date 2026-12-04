@@ -36,24 +36,36 @@ def is_debugger_installed(installed=None):
     return bool(installed(DEBUGGER_PACKAGE))
 
 
-def node_available(which=None):
-    """The PHP adapter is a node program, so node has to be on PATH."""
+# Where a GUI-launched editor often fails to see node even though a shell can.
+NODE_FALLBACK_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", "~/.nvm/current/bin")
+
+
+def _is_executable(path):
+    return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def node_available(which=None, is_executable=None):
+    """The PHP adapter is a node program, so node has to be findable.
+
+    `is_executable` is injectable along with `which`: checking the fallback
+    directories against the real filesystem made this answer depend on the
+    machine, and a CI runner with /usr/local/bin/node said yes to a test that
+    had asked for a machine with no node at all.
+    """
     which = which or shutil.which
+    is_executable = is_executable or _is_executable
     if which("node"):
         return True
-    for d in ("/opt/homebrew/bin", "/usr/local/bin", os.path.expanduser("~/.nvm/current/bin")):
-        p = os.path.join(d, "node")
-        if os.path.isfile(p) and os.access(p, os.X_OK):
-            return True
-    return False
+    return any(is_executable(os.path.join(os.path.expanduser(d), "node"))
+               for d in NODE_FALLBACK_DIRS)
 
 
-def missing_requirements(installed=None, which=None):
+def missing_requirements(installed=None, which=None, is_executable=None):
     """What still has to be installed before a debug session can start."""
     missing = []
     if not is_debugger_installed(installed):
         missing.append("Debugger package")
-    if not node_available(which):
+    if not node_available(which, is_executable):
         missing.append("node (the PHP debug adapter runs on it)")
     return missing
 

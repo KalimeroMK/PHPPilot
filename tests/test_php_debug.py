@@ -38,9 +38,13 @@ def _names(configs):
 
 
 class RequirementsTest(unittest.TestCase):
+    """Every lookup is injected: a real /usr/local/bin/node on the CI runner
+    used to answer a test that had asked for a machine with no node."""
+
+    NO_NODE = {"which": lambda n: None, "is_executable": lambda p: False}
+
     def test_missing_lists_both_when_nothing_is_there(self):
-        missing = php_debug.missing_requirements(
-            installed=lambda p: False, which=lambda n: None)
+        missing = php_debug.missing_requirements(installed=lambda p: False, **self.NO_NODE)
         self.assertEqual(len(missing), 2)
         self.assertIn("Debugger package", missing)
 
@@ -52,7 +56,22 @@ class RequirementsTest(unittest.TestCase):
         self.assertTrue(php_debug.node_available(which=lambda n: "/usr/bin/node"))
 
     def test_node_absent(self):
-        self.assertFalse(php_debug.node_available(which=lambda n: None))
+        self.assertFalse(php_debug.node_available(**self.NO_NODE))
+
+    def test_node_found_in_a_fallback_directory(self):
+        """A GUI-launched editor often has a thinner PATH than a shell."""
+        seen = []
+        found = php_debug.node_available(
+            which=lambda n: None,
+            is_executable=lambda p: seen.append(p) or p.endswith("/opt/homebrew/bin/node"))
+        self.assertTrue(found)
+        self.assertTrue(seen)
+
+    def test_the_tilde_in_a_fallback_directory_is_expanded(self):
+        checked = []
+        php_debug.node_available(which=lambda n: None,
+                                 is_executable=lambda p: checked.append(p) or False)
+        self.assertTrue(all(not p.startswith("~") for p in checked), checked)
 
 
 class BuildConfigurationsTest(unittest.TestCase):
