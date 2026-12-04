@@ -9,7 +9,6 @@ import os
 import shutil
 import sys
 import uuid
-from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -99,33 +98,22 @@ from claude_agent_sdk import (
 )
 
 
-def serialize(obj: Any) -> Any:
-    """Serialize SDK objects to JSON-compatible dicts."""
-    if is_dataclass(obj) and not isinstance(obj, type):
-        return {k: serialize(v) for k, v in asdict(obj).items()}
-    if isinstance(obj, list):
-        return [serialize(x) for x in obj]
-    if isinstance(obj, dict):
-        return {k: serialize(v) for k, v in obj.items()}
-    return obj
-
-
+from base import BaseBridge, run_bridge
 from rpc_helpers import send_error, send_result, send_notification
 
 
-class Bridge:
+class Bridge(BaseBridge):
     def __init__(self):
+        # 1 GB: a single tool result can carry a full-resolution image
+        super().__init__(name="claude", buffer_limit=1024 * 1024 * 1024)
         self.client: Optional[ClaudeSDKClient] = None
         self.options: Optional[ClaudeAgentOptions] = None
-        self.running = True
-        self.current_task: Optional[asyncio.Task] = None
         self.pending_permissions: Dict[int, asyncio.Future] = {}
         self.pending_questions: Dict[int, asyncio.Future] = {}  # For AskUserQuestion
         self.pending_plan_approvals: Dict[int, asyncio.Future] = {}  # For plan mode
         self.permission_id = 0
         self.question_id = 0
         self.plan_id = 0
-        self.interrupted = False  # Set by interrupt(), checked by query()
         self.query_id: Optional[int] = None  # Track active query for inject_message
         self.cwd: Optional[str] = None  # Current working directory (set by initialize)
 
@@ -139,6 +127,16 @@ class Bridge:
 
         # Notification system (notalone2)
         # notalone handled by global client in plugin
+
+    def log(self, message: str) -> None:
+        """Loop diagnostics go to the debug log and to stderr.
+
+        stderr is where you look when the bridge dies before it can open its
+        log file, so the startup lines have to appear there too.
+        """
+        _bridge_log(message.rstrip("\n") + "\n")
+        sys.stderr.write("[claude-bridge] {}\n".format(message))
+        sys.stderr.flush()
 
     async def handle_request(self, req: dict) -> None:
         id = req.get("id")
@@ -645,11 +643,13 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         allow = params.get("allow", False)
 
         _bridge_log(f"permission_response: pid={pid}, allow={allow}\n")
-        if pid in self.pending_permissions:
-            future = self.pending_permissions[pid]
-            future.set_result(allow)
-        else:
+        future = self.pending_permissions.get(pid)
+        if future is None:
             _bridge_log(f"  -> WARNING: pid {pid} not found in pending!\n")
+        elif not future.done():
+            # The other bridges guard this; a repeated response raised
+            # InvalidStateError here and killed the handler task.
+            future.set_result(allow)
         send_result(id, {"status": "ok"})
 
     async def _handle_ask_user_question(self, tool_input: dict):
@@ -1065,11 +1065,11 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
 
             # Check if client has a messages/history attribute
             if hasattr(self.client, '_messages'):
-                messages = serialize(self.client._messages)
+                messages = self.serialize(self.client._messages)
             elif hasattr(self.client, 'messages'):
-                messages = serialize(self.client.messages)
+                messages = self.serialize(self.client.messages)
             elif hasattr(self.client, 'conversation'):
-                messages = serialize(self.client.conversation)
+                messages = self.serialize(self.client.conversation)
             else:
                 # Fallback: return what we know
                 send_result(id, {
@@ -1135,63 +1135,5 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
         send_result(id, {"status": "shutdown"})
         self.running = False
 
-    async def run(self) -> None:
-        """Main loop - read JSON-RPC from stdin."""
-        # Immediate startup log
-        sys.stderr.write("=== BRIDGE STARTING WITH 1GB BUFFER ===\n")
-        sys.stderr.flush()
-
-        loop = asyncio.get_running_loop()
-        # Increase buffer limit to 1GB to handle large tool results (e.g., images)
-        buffer_limit = 1024 * 1024 * 1024
-        reader = asyncio.StreamReader(limit=buffer_limit)
-        protocol = asyncio.StreamReaderProtocol(reader)
-        await loop.connect_read_pipe(lambda: protocol, sys.stdin)
-
-        # Log to verify this code is running
-        _bridge_log("Bridge started with 1GB buffer limit\n")
-        sys.stderr.write(f"=== StreamReader limit set to {reader._limit} bytes ===\n")
-        sys.stderr.flush()
-
-        while self.running:
-            try:
-                line = await reader.readline()
-                if not line:
-                    break
-                req = json.loads(line.decode())
-                # Don't await - handle requests concurrently so permission responses
-                # can be processed while a query is running
-                asyncio.create_task(self.handle_request(req))
-            except asyncio.LimitOverrunError as e:
-                send_error(None, -32000, f"Message too large: {e}")
-                sys.stderr.write(f"!!! LIMIT OVERRUN ERROR: {e} !!!\n")
-                sys.stderr.write(f"!!! Reader limit: {reader._limit} !!!\n")
-                sys.stderr.write(f"!!! Error type: {type(e).__name__} !!!\n")
-                sys.stderr.flush()
-                # Try to consume the rest of the line to recover
-                try:
-                    await reader.readuntil(b'\n')
-                except (asyncio.LimitOverrunError, asyncio.IncompleteReadError, ValueError):
-                    pass
-            except json.JSONDecodeError as e:
-                send_error(None, -32700, f"Parse error: {e}")
-                sys.stderr.write(f"Fatal error in message reader: Failed to decode JSON: {e}\n")
-                sys.stderr.flush()
-            except Exception as e:
-                send_error(None, -32000, f"Internal error: {e}")
-                sys.stderr.write(f"!!! EXCEPTION TYPE: {type(e).__module__}.{type(e).__name__} !!!\n")
-                sys.stderr.write(f"!!! EXCEPTION MESSAGE: {e} !!!\n")
-                sys.stderr.write(f"!!! READER LIMIT: {reader._limit} !!!\n")
-                sys.stderr.write(f"Fatal error in message reader: {e}\n")
-                sys.stderr.flush()
-                import traceback
-                traceback.print_exc(file=sys.stderr)
-
-
-async def main():
-    bridge = Bridge()
-    await bridge.run()
-
-
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(run_bridge(Bridge))

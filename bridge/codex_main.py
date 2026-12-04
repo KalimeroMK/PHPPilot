@@ -20,6 +20,7 @@ def log(msg: str) -> None:
     sys.stderr.flush()
 
 
+from base import BaseBridge, run_bridge
 from rpc_helpers import send_error, send_result, send_notification
 
 
@@ -71,10 +72,11 @@ def _detect_read_command(cmd: str) -> Optional[dict]:
 
 # ── Codex Bridge ────────────────────────────────────────────────────────
 
-class CodexBridge:
+class CodexBridge(BaseBridge):
     def __init__(self):
+        # 100 MB: codex app-server frames stay well under that
+        super().__init__(name="codex", buffer_limit=1024 * 1024 * 100)
         self.codex_proc: Optional[asyncio.subprocess.Process] = None
-        self.running = True
         self.thread_id: Optional[str] = None
         self.turn_id: Optional[str] = None
         self.session_id: Optional[str] = None
@@ -92,6 +94,9 @@ class CodexBridge:
 
         # Accumulate command output from outputDelta events
         self._command_output: Dict[str, List[str]] = {}
+
+        # req_id -> future, awaiting a reply from the codex app-server
+        self._pending_responses: Dict[int, asyncio.Future] = {}
 
     # ── Codex subprocess management ─────────────────────────────────
 
@@ -140,7 +145,10 @@ class CodexBridge:
 
     # ── Handle requests from Sublime ────────────────────────────────
 
-    async def handle_sublime_request(self, req: dict) -> None:
+    def log(self, message: str) -> None:
+        log(message)
+
+    async def handle_request(self, req: dict) -> None:
         """Route a JSON-RPC request from Sublime."""
         method = req.get("method")
         params = req.get("params", {})
@@ -623,8 +631,6 @@ class CodexBridge:
 
     # ── Response tracking ───────────────────────────────────────────
 
-    _pending_responses: dict[int, asyncio.Future] = {}
-
     async def _wait_for_response(self, req_id: int, timeout: float = 30) -> Any:
         """Wait for a response to a request we sent to codex."""
         future = asyncio.get_event_loop().create_future()
@@ -638,36 +644,7 @@ class CodexBridge:
         finally:
             self._pending_responses.pop(req_id, None)
 
-    # ── Main loop ───────────────────────────────────────────────────
-
-    async def run(self) -> None:
-        """Main loop: read from both stdin (Sublime) and codex stdout."""
-        log("Bridge starting")
-
-        loop = asyncio.get_event_loop()
-
-        # Set up stdin reader (from Sublime/rpc.py)
-        sublime_reader = asyncio.StreamReader(limit=1024 * 1024 * 100)
-        protocol = asyncio.StreamReaderProtocol(sublime_reader)
-        await loop.connect_read_pipe(lambda: protocol, sys.stdin)
-
-        # Only start sublime reader — codex readers start after spawn
-        await self._read_sublime(sublime_reader)
-
-    async def _read_sublime(self, reader: asyncio.StreamReader) -> None:
-        """Read JSON-RPC messages from Sublime."""
-        while self.running:
-            try:
-                line = await reader.readline()
-                if not line:
-                    break
-                req = json.loads(line.decode())
-                asyncio.create_task(self.handle_sublime_request(req))
-            except json.JSONDecodeError as e:
-                send_error(None, -32700, f"Parse error: {e}")
-            except Exception as e:
-                log(f"Sublime reader error: {e}")
-                send_error(None, -32000, str(e))
+    # ── Codex-side readers (started once the subprocess is up) ──────
 
     async def _read_codex(self) -> None:
         """Read JSON-RPC messages from codex app-server stdout."""
@@ -699,12 +676,5 @@ class CodexBridge:
                 break
 
 
-async def main():
-    bridge = CodexBridge()
-    # Fix: _pending_responses should be per-instance, not class-level
-    bridge._pending_responses = {}
-    await bridge.run()
-
-
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(run_bridge(CodexBridge))
