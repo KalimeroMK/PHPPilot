@@ -52,6 +52,68 @@
         "command": "claude_open_php_scratchpad"
     },
     {
+        "caption": "PHPPilot: Set Up PHP Debugging (Xdebug)",
+        "command": "claude_php_debug_setup"
+    },
+    {
+        "caption": "PHPPilot: Write Debugger Configurations",
+        "command": "claude_php_debug_configure"
+    },
+    {
+        "caption": "PHPPilot: Debug — Toggle Breakpoint",
+        "command": "claude_php_debug",
+        "args": {"action": "toggle_breakpoint"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Start",
+        "command": "claude_php_debug",
+        "args": {"action": "start"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Stop",
+        "command": "claude_php_debug",
+        "args": {"action": "stop"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Continue",
+        "command": "claude_php_debug",
+        "args": {"action": "continue"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Step Over",
+        "command": "claude_php_debug",
+        "args": {"action": "step_over"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Step In",
+        "command": "claude_php_debug",
+        "args": {"action": "step_in"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Step Out",
+        "command": "claude_php_debug",
+        "args": {"action": "step_out"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Run to Cursor",
+        "command": "claude_php_debug",
+        "args": {"action": "run_to_selected_line"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Add Watch Expression",
+        "command": "claude_php_debug",
+        "args": {"action": "add_watch_expression"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Install Adapters",
+        "command": "claude_php_debug",
+        "args": {"action": "install_adapters"}
+    },
+    {
+        "caption": "PHPPilot: Debug — Where Am I?",
+        "command": "claude_php_debug_status"
+    },
+    {
         "caption": "PHPPilot: Generate PHP Test",
         "command": "claude_generate_php_test"
     },

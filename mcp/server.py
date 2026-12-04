@@ -273,6 +273,34 @@ Examples:
                         "required": ["cmd"]
                     }
                 },
+                # ─── Debugger ─────────────────────────────────────────────
+                {
+                    "name": "debug",
+                    "description": """Read the running PHP debug session (Xdebug through the Debugger package). Commands:
+- status                → is a session running, is it paused, and where
+- stack [limit]         → the call stack at the current stop (default 20 frames)
+- scopes                → the variable scopes loaded at the selected frame
+- evaluate <expression> → evaluate in the paused frame, e.g. evaluate $order->total
+
+Everything is read-only except `evaluate`, which runs the expression in the
+debuggee exactly as typing it into the debugger console would.
+
+These only answer while execution is stopped at a breakpoint. When nothing is
+paused they say so instead of guessing; do not infer runtime values from the
+source in that case, ask the user to hit the breakpoint first.
+
+Examples:
+  debug("status")
+  debug("stack 10")
+  debug("evaluate $this->order->items->count()")""",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "cmd": {"type": "string", "description": "Command string"}
+                        },
+                        "required": ["cmd"]
+                    }
+                },
                 # ─── Custom Tools ─────────────────────────────────────────
                 {
                     "name": "sublime_eval",

@@ -82,6 +82,29 @@
                             {
                                 "caption": "Open PHP Scratchpad",
                                 "command": "claude_open_php_scratchpad"
+                            },
+                            { "caption": "-" },
+                            {
+                                "caption": "Set Up PHP Debugging (Xdebug)",
+                                "command": "claude_php_debug_setup"
+                            },
+                            {
+                                "caption": "Write Debugger Configurations",
+                                "command": "claude_php_debug_configure"
+                            },
+                            {
+                                "caption": "Toggle Breakpoint",
+                                "command": "claude_php_debug",
+                                "args": {"action": "toggle_breakpoint"}
+                            },
+                            {
+                                "caption": "Start Debugging",
+                                "command": "claude_php_debug",
+                                "args": {"action": "start"}
+                            },
+                            {
+                                "caption": "Where Am I?",
+                                "command": "claude_php_debug_status"
                             }
                         ]
                     },

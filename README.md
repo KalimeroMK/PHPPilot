@@ -2,7 +2,7 @@
 
 A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE & multi-model AI assistant for Sublime Text 4 — powered by [Kimi](https://kimi.ai/), [Google Gemini](https://deepmind.google/technologies/gemini/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), [DeepSeek](https://api-docs.deepseek.com/), and `LSP-intelephense`.
 
-**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 952 unit tests.
+**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 1011 unit tests.
 
 **Repository:** https://github.com/KalimeroMK/PHPPilot
 
@@ -32,6 +32,7 @@ A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE
   - [Cmd/Ctrl+Click Navigation (Laravel / Symfony / Yii)](#cmdctrlclick-to-go-to-definition)
   - [Live Framework Autocomplete](#live-framework-autocomplete)
   - [PhpStorm Shortcuts, Test Runner & Live App REPL](#phpstorm-shortcuts-test-runner--live-app-repl)
+  - [Step Debugging (Xdebug)](#step-debugging-xdebug)
   - [@-Commands](#-commands)
   - [Laravel, Symfony & Yii Context Commands](#laravel-symfony--yii-context-commands)
   - [Related Files (Manual)](#related-files-manual)
@@ -96,6 +97,7 @@ Then open Sublime Text 4:
 | **PhpStorm Workflows** | — | `Alt+Enter` Smart Actions (LSP quick-fixes + AI), `Cmd+Alt+T` Source↔Test jump, `Cmd+Shift+Y` Run Test at Cursor (Pest/PHPUnit/Codeception), `Cmd+Shift+E` Live App REPL / Tinker Scratchpad, Pint / PHP-CS-Fixer auto-format on save |
 | **Inline Edit (`Cmd+I`)** | — | In-place editor rewrite with `[✓ Accept]` / `[✕ Reject]` phantom (`Cmd+Enter` / `Esc`) |
 | **Dev Workflows** | — | Slash switcher (`/claude`, `/kimi`, `/gemini`, `/ollama`, `/model`), `Fix Error at Cursor` (`Cmd+Shift+.`), `Review Branch`, `Generate PHP Test` |
+| **Step Debugging** | — | One-command Xdebug setup through the Debugger package, framework-aware `debugger_configurations`, and a `debug` tool that reads the live stack and evaluates in the paused frame |
 | **MCP Marketplace** | — | 21 curated MCP servers, one-click install |
 | **Skills Marketplace** | — | 27 curated skills (global / per-project) |
 | **Monitoring** | — | Swarm Monitor, Token Usage Graph, Context Gauge |
@@ -109,7 +111,7 @@ Then open Sublime Text 4:
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 952 unit tests, mock Sublime API |
+| **Tests** | Minimal | 1011 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -153,7 +155,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | Auto-detects opened folders/files and offers one-click install of `LSP`, `LSP-intelephense` (`composer.json`), `Laravel Blade` (`artisan`), `PHP-Twig` (`bin/console`), `LSP-typescript`, `LSP-pyright`, `LSP-gopls`, `LSP-rust-analyzer` (auto-bootstrapping Package Control on fresh Sublime installs) |
-| **Comprehensive Test Suite** | 952 unit tests covering all core utilities, running in ~5s with a mock Sublime API |
+| **Comprehensive Test Suite** | 1011 unit tests covering all core utilities, running in ~6s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -735,6 +737,60 @@ Designed to replace heavy PhpStorm workflows on ~250 MB RAM alongside `LSP-intel
 | `Cmd+Alt+T` / `Ctrl+Alt+T` | `PHPPilot: Jump Between Source and Test` | Jumps both ways between a PHP class and its Pest, PHPUnit, Symfony `tests/`, or Yii Codeception `Cest`/`Unit` test (offers to generate if missing) |
 | `Cmd+Shift+Y` / `Ctrl+Shift+Y` | `PHPPilot: Run PHP Test at Cursor` | Extracts the exact Pest `it()`/`test()`, PHPUnit `test*`/`#[Test]`, or Codeception method under cursor and runs it with `--filter` in the embedded PTY terminal |
 | `Cmd+Shift+E` / `Ctrl+Shift+E` | `PHPPilot: Run PHP in App (Tinker / Console)` | Evaluates selected PHP (or `PHPPilot: Open PHP Scratchpad`) inside the booted Laravel (`artisan tinker`), Symfony (`App\Kernel` + `$container`), or Yii (`Application`) container and renders JSON output in an inline phantom |
+
+### Step Debugging (Xdebug)
+
+PHPPilot does not implement a debugger. It drives the
+[Debugger](https://github.com/daveleroy/sublime_debugger) package, which speaks
+the Debug Adapter Protocol and installs the official
+[xdebug/vscode-php-debug](https://github.com/xdebug/vscode-php-debug) adapter.
+
+Run **`PHPPilot: Set Up PHP Debugging (Xdebug)`** once. It installs Debugger
+through Package Control if it is missing, then writes the `debugger_configurations`
+this project needs into your `.sublime-project`. Afterwards run
+**`Debugger: Install Adapters`** and pick PHP.
+
+What gets generated depends on what the project actually has:
+
+| Configuration | Written when |
+|---|---|
+| `Listen for Xdebug` | always |
+| `Listen for Xdebug (Sail)` | `laravel/sail` is in `composer.json`, mapped to `/var/www/html` |
+| `Listen for Xdebug (Docker)` | a Compose file exists; the container path is a guess you should check |
+| `Debug current file` | always |
+| `Debug artisan command` / `bin/console` / `yii` | that script exists in the project root |
+| `Debug Pest (current file)` or `Debug PHPUnit (current file)` | that binary exists in `vendor/bin` |
+
+Entries carry a `"phppilot": true` marker. Re-running the command refreshes
+those and never touches a configuration you wrote or edited yourself, even if
+it has the same name.
+
+Stepping stays on the Debugger package's own key bindings. The palette entries
+`PHPPilot: Debug — Toggle Breakpoint`, `Start`, `Continue`, `Step Over`,
+`Step In`, `Step Out`, `Run to Cursor` and `Add Watch Expression` forward to it
+and explain themselves if it is not installed.
+
+Node.js has to be on `PATH`, because the PHP adapter is a Node program.
+`PHPPilot: Check / Install PHP & LSP Setup` reports both that and a missing
+Debugger package.
+
+#### Asking the model about a live breakpoint
+
+This is the part PhpStorm cannot do. While execution is stopped, the agent has
+a `debug` MCP tool that reads the real runtime state instead of inferring it
+from the source:
+
+```
+debug("status")                              → paused at /srv/app/Http/OrderController.php:42
+debug("stack 10")                            → the call stack at that stop
+debug("scopes")                              → the variable scopes loaded at the frame
+debug("evaluate $order->items->count()")     → runs it in the paused frame
+```
+
+Everything but `evaluate` is read-only, and all of it answers "the session is
+running" rather than guessing when nothing is paused. So `Fix Error at Cursor`
+on a breakpoint can be answered with the value that is actually `null`, not
+with a theory about which value might be.
 
 ### `@model` and `@routes`
 
@@ -1323,7 +1379,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**952 tests** covering all core utilities:
+**1011 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1357,6 +1413,9 @@ python3 -m unittest discover tests/          # add -v for per-test output
   exceptions, and that no bridge reimplements it
 - Persona picker, the close-session dialog, and the git helpers
 - That every plugin-host module still parses as Python 3.8
+- Xdebug: which configurations each project shape generates, that a hand-edited
+  one is never overwritten, that no unexpandable `${...}` reaches the Debugger
+  package, and the read-only debug tools against a fake session
 - LSP install detection by marker file, and permission patterns for the `lsp`
   subcommand
 - Migration replay: column types, modifiers, `morphs`/`timestamps`/`softDeletes`

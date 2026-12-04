@@ -134,6 +134,46 @@ class MCPSocketServerConcurrencyTest(unittest.TestCase):
         self.assertEqual(set_timeout_called, [])
 
 
+class DebugWaitTest(MCPSocketServerConcurrencyTest):
+    """The debug adapter answers on the main thread, so the wait happens here."""
+
+    def test_evaluate_result_is_unwrapped_for_the_caller(self):
+        box = {"value": {"expression": "$x", "result": "42", "type": "int"}, "error": None}
+        event = threading.Event()
+        event.set()
+        with patch.object(ms.MCPSocketServer, "_debug_evaluate",
+                          return_value={"_wait_debug": True, "_box": box,
+                                        "_event": event, "_timeout": 2}):
+            resp = _send_mcp_request(self.sock_path, {"code": "return debug_evaluate('$x')"})
+        self.assertEqual(resp["result"]["result"], "42")
+        self.assertNotIn("_wait_debug", resp["result"])
+
+    def test_an_adapter_error_comes_back_as_an_error(self):
+        box = {"value": None, "error": "undefined variable"}
+        event = threading.Event()
+        event.set()
+        with patch.object(ms.MCPSocketServer, "_debug_evaluate",
+                          return_value={"_wait_debug": True, "_box": box,
+                                        "_event": event, "_timeout": 2}):
+            resp = _send_mcp_request(self.sock_path, {"code": "return debug_evaluate('$x')"})
+        self.assertEqual(resp["result"], {"error": "undefined variable"})
+
+    def test_a_silent_adapter_times_out_instead_of_hanging(self):
+        box = {"value": None, "error": None}
+        event = threading.Event()  # never set
+        with patch.object(ms.MCPSocketServer, "_debug_evaluate",
+                          return_value={"_wait_debug": True, "_box": box,
+                                        "_event": event, "_timeout": 0.2}):
+            resp = _send_mcp_request(self.sock_path, {"code": "return debug_evaluate('$x')"})
+        self.assertIn("did not answer", resp["result"]["error"])
+
+    def test_read_only_debug_calls_need_no_wait(self):
+        with patch.object(ms.MCPSocketServer, "_debug_status",
+                          return_value={"installed": True, "running": False}):
+            resp = _send_mcp_request(self.sock_path, {"code": "return debug_status()"})
+        self.assertEqual(resp["result"], {"installed": True, "running": False})
+
+
 class FindFileCacheAndSplitTest(unittest.TestCase):
     def test_mcp_server_split_into_focused_modules(self):
         from tests.plugin_pkg import ROOT

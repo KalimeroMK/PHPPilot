@@ -19,6 +19,7 @@ from .constants import (
     USER_PROFILES_DIR,
 )
 from . import lsp_tools
+from .mcp_handlers_debug import MCPDebugHandlersMixin
 from .mcp_handlers_editor import MCPEditorHandlersMixin
 from .mcp_handlers_session import (
     MCPSessionAndTerminalHandlersMixin,
@@ -89,7 +90,8 @@ def stop():
         _server = None
 
 
-class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin):
+class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin,
+                      MCPDebugHandlersMixin):
     """Multi-threaded Unix socket server for MCP eval requests."""
 
     def __init__(self):
@@ -237,6 +239,21 @@ class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin
                     eval_result["initialized"] = True
 
             eval_result = result.get("result")
+            if isinstance(eval_result, dict) and eval_result.get("_wait_debug"):
+                # The debug adapter answers on the main thread's event loop, so
+                # the wait has to happen here, on the connection thread.
+                box = eval_result.pop("_box")
+                event = eval_result.pop("_event")
+                timeout = eval_result.pop("_timeout", 15)
+                eval_result.pop("_wait_debug")
+                if not event.wait(timeout=timeout):
+                    result["result"] = {"error": "Debugger did not answer within {}s".format(timeout)}
+                elif box.get("error"):
+                    result["result"] = {"error": box["error"]}
+                else:
+                    result["result"] = box.get("value")
+
+            eval_result = result.get("result")
             if isinstance(eval_result, dict) and eval_result.get("_wait_terminal"):
                 from .terminal.terminal import Terminal
                 _tag = eval_result.pop("_wait_tag")
@@ -336,6 +353,11 @@ class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin
             "get_symbols": self._get_symbols,
             "goto_symbol": self._goto_symbol,
             "read_view": self._read_view,
+            # Debugger tools (Debugger package / Xdebug)
+            "debug_status": self._debug_status,
+            "debug_stack": self._debug_stack,
+            "debug_scopes": self._debug_scopes,
+            "debug_evaluate": self._debug_evaluate,
             "terminal_run": self._terminal_run,
             "list_tools": self._list_tools,
             # Session tools

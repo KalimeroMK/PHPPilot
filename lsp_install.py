@@ -242,7 +242,13 @@ class ClaudeCheckLspSetupCommand(sublime_plugin.WindowCommand):
             if not _has_binary_on_mac_or_path("node"):
                 warnings.append("`node` binary not found (required by LSP-intelephense)")
 
+            from . import php_debug
+            if not php_debug.is_debugger_installed():
+                warnings.append(
+                    "step debugging is not set up. Run "
+                    "'PHPPilot: Set Up PHP Debugging (Xdebug)' to install it.")
+
         if warnings:
             sublime.message_dialog("Sublime packages are installed, but:\n- " + "\n- ".join(warnings))
         else:
-            sublime.status_message("Claude: Environment ready — LSP, language server, PHP, and Node.js are all installed")
+            sublime.status_message("Claude: Environment ready — LSP, language server, PHP, Node.js and the debugger are all installed")

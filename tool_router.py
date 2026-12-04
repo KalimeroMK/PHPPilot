@@ -224,6 +224,32 @@ def create_sublime_router() -> ToolRouter:
 
     router.register("chatroom", chatroom_handler)
 
+    # ─── Debugger (Xdebug via the Debugger package) ───────────────────────
+    def debug_handler(args: Dict[str, Any]) -> str:
+        cmd = args.get("cmd", "").strip()
+        parts = cmd.split(None, 1)
+        action = parts[0] if parts else ""
+        rest = parts[1].strip() if len(parts) > 1 else ""
+
+        if action in ("", "status", "where"):
+            return "return debug_status()"
+        if action == "stack":
+            try:
+                limit = int(rest) if rest else 20
+            except ValueError:
+                return "return {'error': 'Usage: stack [limit]'}"
+            return f"return debug_stack({limit})"
+        if action in ("scopes", "variables", "vars"):
+            return "return debug_scopes()"
+        if action in ("evaluate", "eval"):
+            if not rest:
+                return "return {'error': 'Usage: evaluate <expression>'}"
+            return f"return debug_evaluate({rest!r})"
+        return ("return {{'error': 'Unknown debug command: {}. "
+                "Try: status, stack, scopes, evaluate'}}").format(action)
+
+    router.register("debug", debug_handler)
+
     # ─── LSP ──────────────────────────────────────────────────────────────
     def lsp_handler(args: Dict[str, Any]) -> str:
         cmd = args.get("cmd", "").strip()
