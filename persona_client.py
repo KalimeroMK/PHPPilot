@@ -7,7 +7,8 @@ import urllib.error
 from typing import Optional, List, Dict, Any
 
 
-DEFAULT_BASE_URL = "http://localhost:5050/personas"
+# Keep in step with the persona_url example in ClaudeCode.sublime-settings.
+DEFAULT_BASE_URL = "http://localhost:5002/personas"
 
 
 def _request(url: str, method: str = "GET", data: dict = None, timeout: float = 5.0) -> dict:

@@ -8,7 +8,6 @@ import json
 import os
 import sys
 import time
-from typing import Any, Optional
 
 # Pre-import event types (avoid per-event import overhead)
 try:
@@ -17,7 +16,7 @@ except ImportError:
     SessionEventType = None
 
 
-from rpc_helpers import send, send_error, send_result, send_notification
+from rpc_helpers import send_error, send_result, send_notification
 
 def log(msg):
     sys.stderr.write(f"[copilot-bridge] {msg}\n")

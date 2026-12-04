@@ -1,13 +1,11 @@
 """Claude Code event listeners for Sublime Text."""
 import sublime
 import sublime_plugin
-import urllib.parse
 import os
-import platform
 
-from .core import get_session_for_view, get_active_session
+from .core import confirm_close_session_view, get_session_for_view
 from .session import Session
-from .context_parser import ContextParser, ContextMenuItem, ContextMenuHandler
+from .context_parser import ContextParser, ContextMenuHandler
 from .constants import (
     OUTPUT_VIEW_SETTING,
     ACTIVE_VIEW_SETTING,
@@ -89,17 +87,7 @@ class ClaudeCodeEventListener(sublime_plugin.EventListener):
             if view and view.settings().get(OUTPUT_VIEW_SETTING):
                 session = sublime._claude_sessions.get(view.id())
                 if session and (session.initialized or session.is_sleeping):
-                    def _ask():
-                        s = sublime._claude_sessions.get(view.id())
-                        if not s or not (s.initialized or s.is_sleeping):
-                            view.close()
-                            return
-                        if sublime.ok_cancel_dialog("Close this Claude session?", "Close"):
-                            s.stop()
-                            if view.id() in sublime._claude_sessions:
-                                del sublime._claude_sessions[view.id()]
-                            view.close()
-                    sublime.set_timeout(_ask, 0)
+                    sublime.set_timeout(lambda: confirm_close_session_view(view), 0)
                     return ("noop",)
 
 

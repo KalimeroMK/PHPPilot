@@ -181,10 +181,35 @@ class ClaudeAttachFileCommand(sublime_plugin.WindowCommand):
         return session is not None
 
 
+def _git(project_root: str, *args: str) -> str:
+    """Run git in project_root and return stdout, or "" on any failure.
+
+    Never call this on Sublime's main thread: on a large repository `git diff`
+    takes seconds and the whole editor stops repainting until it returns.
+    """
+    import subprocess
+    try:
+        result = subprocess.run(
+            ["git", "-C", project_root] + list(args),
+            capture_output=True, text=True, timeout=10
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return result.stdout.strip() if result.returncode == 0 else ""
+
+
+def collect_commit_diff(project_root: str) -> str:
+    """Staged diff, falling back to unstaged, truncated to MAX_DIFF_LENGTH."""
+    diff = _git(project_root, "diff", "--staged") or _git(project_root, "diff")
+    if len(diff) > MAX_DIFF_LENGTH:
+        diff = diff[:MAX_DIFF_LENGTH] + "\n\n... [truncated]\n"
+    return diff
+
+
 class ClaudeCodeGitCommitMessageCommand(sublime_plugin.WindowCommand):
     """Generate commit message from git diff."""
     def run(self) -> None:
-        import subprocess
+        import threading
 
         s = get_active_session(self.window)
         if not s:
@@ -196,28 +221,17 @@ class ClaudeCodeGitCommitMessageCommand(sublime_plugin.WindowCommand):
             sublime.status_message("No project folder")
             return
 
-        # Get staged diff
-        result = subprocess.run(
-            ["git", "-C", project_root, "diff", "--staged"],
-            capture_output=True, text=True, timeout=10
-        )
-        diff = result.stdout.strip() if result.returncode == 0 else ""
+        def worker():
+            diff = collect_commit_diff(project_root)
+            sublime.set_timeout(lambda: self._ask(s, diff), 0)
 
-        # Fallback to unstaged
-        if not diff:
-            result = subprocess.run(
-                ["git", "-C", project_root, "diff"],
-                capture_output=True, text=True, timeout=10
-            )
-            diff = result.stdout.strip() if result.returncode == 0 else ""
+        sublime.status_message("Reading git diff...")
+        threading.Thread(target=worker, daemon=True).start()
 
+    def _ask(self, s, diff: str) -> None:
         if not diff:
             sublime.status_message("No changes to commit")
             return
-
-        # Truncate if too large
-        if len(diff) > MAX_DIFF_LENGTH:
-            diff = diff[:MAX_DIFF_LENGTH] + "\n\n... [truncated]\n"
 
         prompt = (
             "Write a concise, conventional commit message for the following changes.\n"
@@ -241,7 +255,7 @@ class ClaudeCodeGitCommitMessageCommand(sublime_plugin.WindowCommand):
 class ClaudeCodeGitStatusCommand(sublime_plugin.WindowCommand):
     """Show git status in the Claude output view."""
     def run(self) -> None:
-        import subprocess
+        import threading
 
         s = get_active_session(self.window)
         if not s:
@@ -253,12 +267,13 @@ class ClaudeCodeGitStatusCommand(sublime_plugin.WindowCommand):
             sublime.status_message("No project folder")
             return
 
-        result = subprocess.run(
-            ["git", "-C", project_root, "status", "--short"],
-            capture_output=True, text=True, timeout=10
-        )
-        status = result.stdout.strip() if result.returncode == 0 else ""
+        def worker():
+            status = _git(project_root, "status", "--short")
+            sublime.set_timeout(lambda: self._show(s, status), 0)
 
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show(self, s, status: str) -> None:
         if not status:
             s.output.text("\n\n*Working tree clean*\n")
         else:

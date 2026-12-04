@@ -19,12 +19,15 @@ from typing import Any, AsyncIterator, Callable, Dict, List, Optional, Union
 
 
 def _runtime_dir() -> str:
-    if hasattr(os, "getuid"):
-        path = f"/tmp/sublime-claude-{os.getuid()}"
-    else:
+    """Same directory the plugin host uses; constants.py owns the definition."""
+    try:
+        from constants import RUNTIME_DIR
+        return RUNTIME_DIR
+    except Exception:
+        # Running outside the plugin tree (bare SDK use): keep a private dir.
         path = os.path.join(tempfile.gettempdir(), "sublime-claude")
-    os.makedirs(path, mode=0o700, exist_ok=True)
-    return path
+        os.makedirs(path, mode=0o700, exist_ok=True)
+        return path
 
 
 # ---------------------------------------------------------------------------

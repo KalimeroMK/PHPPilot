@@ -249,7 +249,6 @@ class ClaudeSearchSessionsCommand(sublime_plugin.WindowCommand):
 
         def search():
             import os, json, time
-            from .session import load_saved_sessions
 
             # Build lookup of sublime-claude session names by session_id
             saved = {s["session_id"]: s.get("name", "") for s in load_saved_sessions() if s.get("session_id")}
@@ -325,8 +324,6 @@ class ClaudeSearchSessionsCommand(sublime_plugin.WindowCommand):
                 items.append([title, f"{proj_short} | {ts} | {sid[:8]}..."])
 
             def show_panel():
-                from .core import create_session
-
                 def on_select(idx):
                     if idx < 0:
                         return
@@ -351,7 +348,6 @@ class ClaudeCodeViewHistoryCommand(sublime_plugin.WindowCommand):
     """View session history from Claude's stored conversation."""
     def run(self) -> None:
         import os
-        from .session import load_saved_sessions
         sessions = load_saved_sessions()
         if not sessions:
             sublime.status_message("No saved sessions")
@@ -560,8 +556,6 @@ class ClaudeMcpMarketplaceCommand(sublime_plugin.WindowCommand):
 
     def _install_server(self, key: str, info: dict) -> None:
         """Install MCP server and update config."""
-        install_type = info.get("install_type", "npm")
-        package = info.get("package", "")
         runtime = info.get("runtime", "npx")
         args_template = info.get("args", [])
         env_vars = info.get("env", {})

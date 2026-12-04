@@ -10,3 +10,4 @@ __pycache__/
 .idea/
 ClaudeTerminalAuto.hidden-color-scheme
 ClaudeTerminalPanel.hidden-color-scheme
+.coverage

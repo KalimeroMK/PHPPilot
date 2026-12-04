@@ -6,7 +6,7 @@ readme = "README.md"
 license = {text = "MIT"}
 # Applies to the bridge subprocess (bridge/*.py), which runs on its own
 # interpreter. Plugin-root modules load in Sublime's plugin host instead and
-# are kept 3.8-syntax-clean — see NOTES.md.
+# are kept 3.8-syntax-clean (checked by tests/test_py38_syntax.py).
 requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 4 - Beta",

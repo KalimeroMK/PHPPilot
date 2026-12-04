@@ -2,7 +2,7 @@
 import json
 import os
 import re
-from typing import Optional, List, Dict
+from typing import Optional
 
 from .session_env import load_saved_sessions, save_sessions
 

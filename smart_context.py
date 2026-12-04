@@ -11,7 +11,6 @@ so it works with any language that Sublime can index (including
 PHP via Intelephense, LSP, or built-in syntax definitions).
 """
 import os
-import re
 import subprocess
 import time
 from typing import List, Dict, Optional, Set, Tuple
@@ -147,28 +146,6 @@ def _read_file_cached(path: str, max_size: int = _DEFAULT_MAX_FILE_SIZE, max_con
         return None
 
 
-def get_symbols_in_view(view: sublime.View) -> List[Dict]:
-    """Get symbols defined in the current view.
-
-    Uses Sublime's symbol list (functions, classes, etc.)
-    """
-    if not view or not view.is_valid():
-        return []
-
-    symbols = []
-    try:
-        # view.symbols() returns list of (region, name) tuples
-        for region, name in view.symbols():
-            symbols.append({
-                "name": name,
-                "line": view.rowcol(region.begin())[0] + 1,
-                "kind": "symbol",
-            })
-    except Exception:
-        pass
-    return symbols
-
-
 def get_current_scope(view: sublime.View) -> Optional[Dict]:
     """Get the current function/class scope at cursor position.
 
@@ -239,30 +216,6 @@ def get_open_code_files(window: sublime.Window, exclude: Set[str]) -> List[str]:
             continue
         files.append(path)
     return files
-
-
-def extract_symbol_candidates(text: str) -> List[str]:
-    """Extract potential symbol names from prompt text.
-
-    Looks for CamelCase, snake_case, and PascalCase identifiers
-    that are likely to be class/function names.
-    """
-    candidates = set()
-    # CamelCase / PascalCase words (2+ consecutive capitalized words)
-    for match in re.finditer(r'\b[A-Z][a-zA-Z0-9]*(?:[A-Z][a-zA-Z0-9]*)+\b', text):
-        candidates.add(match.group())
-    # snake_case words that look like functions/classes
-    for match in re.finditer(r'\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b', text):
-        word = match.group()
-        # Exclude common words
-        if word not in ("is_valid", "getattr", "hasattr", "isinstance"):
-            candidates.add(word)
-    # Single Capitalized words (likely class names)
-    for match in re.finditer(r'\b[A-Z][a-zA-Z0-9]{2,}\b', text):
-        word = match.group()
-        if word not in ("True", "False", "None", "HTTP", "URL", "API", "JSON", "XML"):
-            candidates.add(word)
-    return list(candidates)
 
 
 def get_view_symbols(view: sublime.View) -> List[Tuple[str, int]]:

@@ -20,6 +20,7 @@ core_mod = types.ModuleType('ClaudeCode.core')
 core_mod.get_active_session = MagicMock(return_value=None)
 core_mod.get_session_for_view = MagicMock(return_value=None)
 core_mod.create_session = MagicMock()
+core_mod.confirm_close_session_view = MagicMock()
 sys.modules['ClaudeCode.core'] = core_mod
 
 session_mod = types.ModuleType('ClaudeCode.session')

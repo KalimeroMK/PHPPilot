@@ -252,26 +252,3 @@ class ContextMenuHandler:
             if selected.data:
                 # Data should be the file path
                 self.on_add_file(selected.data, "")  # Content loaded by callback
-
-
-def extract_context_marker(text: str) -> Optional[Tuple[str, int, int]]:
-    """Extract context marker patterns like @file or @selection.
-
-    Args:
-        text: Text to search
-
-    Returns:
-        Tuple of (marker_type, start_pos, end_pos) or None
-    """
-    # This is a placeholder for more sophisticated marker parsing
-    # Could support patterns like @file:path, @selection, @folder:path
-    import re
-
-    pattern = r'@(\w+)(?::(\S+))?'
-    match = re.search(pattern, text)
-
-    if match:
-        marker_type = match.group(1)
-        return marker_type, match.start(), match.end()
-
-    return None

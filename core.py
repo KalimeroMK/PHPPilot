@@ -163,6 +163,24 @@ def plugin_unloaded() -> None:
     notalone.stop()
 
 
+def confirm_close_session_view(view: sublime.View) -> None:
+    """Ask before closing a session view, then stop the session and close it.
+
+    Runs the dialog from set_timeout: blocking mid-dispatch makes the next
+    Cmd+W bypass the keybinding and close the view without asking. Re-checks
+    the session because it can disappear while the dialog is up.
+    """
+    s = sublime._claude_sessions.get(view.id())
+    if not s or not (s.initialized or s.is_sleeping):
+        view.close()
+        return
+    if sublime.ok_cancel_dialog("Close this Claude session?", "Close"):
+        s.stop()
+        if view.id() in sublime._claude_sessions:
+            del sublime._claude_sessions[view.id()]
+        view.close()
+
+
 def get_session_for_view(view: sublime.View) -> Optional[Session]:
     """Get session for a specific output view."""
     return sublime._claude_sessions.get(view.id())

@@ -4,12 +4,11 @@ Global notalone2 client for sublime-claude.
 ONE pool connection for the entire plugin. Routes injects to correct sessions.
 """
 import json
-import os
 import socket
 import threading
 import logging
 from pathlib import Path
-from typing import Optional, Dict, Any, Callable
+from typing import Optional, Dict
 
 import sublime
 
@@ -459,13 +458,3 @@ def interrupt_channel(view_id: int):
     if _client:
         _client.interrupt_channel(view_id)
 
-
-def inject_local(view_id: int, wake_prompt: str, context: dict = None):
-    """Inject a notification locally (bypasses daemon, uses same batching)."""
-    global _client
-    if _client:
-        _client._handle_inject({
-            "session_id": f"sublime.{view_id}",
-            "wake_prompt": wake_prompt,
-            "context": context
-        })

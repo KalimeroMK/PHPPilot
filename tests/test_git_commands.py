@@ -186,5 +186,65 @@ class BranchReviewContextTest(unittest.TestCase):
         self.assertIn("README.md", sess.pending_context[0].content)
 
 
+class GitHelperTest(unittest.TestCase):
+    """The helpers the git commands call from their worker thread."""
+
+    def setUp(self):
+        import subprocess
+        self.tmpdir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmpdir, True)
+        for cmd in (["git", "init"],
+                    ["git", "config", "user.email", "test@test.com"],
+                    ["git", "config", "user.name", "Test"]):
+            subprocess.run(cmd, cwd=self.tmpdir, capture_output=True)
+
+    def _helpers(self):
+        from tests.plugin_pkg import load
+        mod = load("commands_context")
+        return mod._git, mod.collect_commit_diff
+
+    def test_git_returns_stdout(self):
+        _git, _ = self._helpers()
+        with open(os.path.join(self.tmpdir, "a.py"), "w") as f:
+            f.write("x = 1\n")
+        self.assertIn("a.py", _git(self.tmpdir, "status", "--short"))
+
+    def test_git_returns_empty_string_outside_a_repo(self):
+        _git, _ = self._helpers()
+        outside = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, outside, True)
+        self.assertEqual(_git(outside, "status", "--short"), "")
+
+    def test_collect_commit_diff_prefers_staged(self):
+        import subprocess
+        _, collect_commit_diff = self._helpers()
+        with open(os.path.join(self.tmpdir, "a.py"), "w") as f:
+            f.write("def staged():\n    pass\n")
+        subprocess.run(["git", "add", "a.py"], cwd=self.tmpdir, capture_output=True)
+        self.assertIn("staged", collect_commit_diff(self.tmpdir))
+
+    def test_collect_commit_diff_falls_back_to_unstaged(self):
+        import subprocess
+        _, collect_commit_diff = self._helpers()
+        path = os.path.join(self.tmpdir, "a.py")
+        with open(path, "w") as f:
+            f.write("x = 1\n")
+        subprocess.run(["git", "add", "a.py"], cwd=self.tmpdir, capture_output=True)
+        subprocess.run(["git", "commit", "-m", "init"], cwd=self.tmpdir, capture_output=True)
+        with open(path, "w") as f:
+            f.write("x = 2\n")
+        self.assertIn("x = 2", collect_commit_diff(self.tmpdir))
+
+    def test_collect_commit_diff_truncates(self):
+        import subprocess
+        _, collect_commit_diff = self._helpers()
+        with open(os.path.join(self.tmpdir, "big.py"), "w") as f:
+            f.write("x = 1\n" * 20000)
+        subprocess.run(["git", "add", "big.py"], cwd=self.tmpdir, capture_output=True)
+        diff = collect_commit_diff(self.tmpdir)
+        self.assertTrue(diff.endswith("... [truncated]\n"))
+        self.assertLessEqual(len(diff), MAX_DIFF_LENGTH + 32)
+
+
 if __name__ == "__main__":
     unittest.main()

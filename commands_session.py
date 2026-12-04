@@ -3,9 +3,9 @@ import os
 import sublime
 import sublime_plugin
 
-from . import backends
+from . import backends, persona_picker
 from .constants import OUTPUT_VIEW_SETTING, ACTIVE_VIEW_SETTING
-from .core import get_active_session, create_session
+from .core import confirm_close_session_view, get_active_session, create_session
 from .session import Session, load_saved_sessions, load_bookmarks, toggle_bookmark
 
 
@@ -17,20 +17,7 @@ class ClaudeCloseSessionCommand(sublime_plugin.TextCommand):
         if not session or not (session.initialized or session.is_sleeping):
             view.close()
             return
-        # Use set_timeout so the dialog doesn't block the command dispatch loop.
-        # Blocking mid-dispatch can cause the next Cmd+W to bypass our keybinding.
-        def _ask():
-            # Re-check session (may have closed in the meantime)
-            s = sublime._claude_sessions.get(view.id())
-            if not s or not (s.initialized or s.is_sleeping):
-                view.close()
-                return
-            if sublime.ok_cancel_dialog("Close this Claude session?", "Close"):
-                s.stop()
-                if view.id() in sublime._claude_sessions:
-                    del sublime._claude_sessions[view.id()]
-                view.close()
-        sublime.set_timeout(_ask, 0)
+        sublime.set_timeout(lambda: confirm_close_session_view(view), 0)
 
 
 
@@ -343,12 +330,9 @@ class ClaudeCodeResumeCommand(sublime_plugin.WindowCommand):
 class ClaudeCodeSwitchCommand(sublime_plugin.WindowCommand):
     """Switch between active sessions in this window."""
     def run(self, backend: str = "claude") -> None:
-        import os
-        import shutil
         from .core import create_session
 
         backend_prefix = f"[{backend}] " if backend != "claude" else ""
-        from . import backends
         has_codex = backends.is_available("codex")
         has_copilot = backends.is_available("copilot")
         has_deepseek = backends.is_available("deepseek")
@@ -565,7 +549,7 @@ class ClaudeCodeSwitchCommand(sublime_plugin.WindowCommand):
                         create_session(self.window, resume_id=data.session_id, fork=True, backend=data.backend)
                 elif action == "persona" and data:
                     # Show persona picker
-                    self._show_persona_picker(data, backend=backend)
+                    persona_picker.show_persona_picker(self.window, data, backend=backend)
                 elif action == "sleep" and data:
                     data.sleep()
                 elif action == "focus" and data:
@@ -573,93 +557,8 @@ class ClaudeCodeSwitchCommand(sublime_plugin.WindowCommand):
 
         self.window.show_quick_panel(items, on_select)
 
-    def _show_persona_picker(self, persona_url: str, backend: str = "claude") -> None:
-        """Show list of personas to pick from."""
-        from . import persona_client
-        from .core import create_session
-        import threading
-
-        def fetch_and_show():
-            personas = persona_client.list_personas(persona_url)
-            if not personas:
-                sublime.set_timeout(lambda: sublime.status_message("No personas available"), 0)
-                return
-
-            # Build options: unlocked first, then locked
-            unlocked = [p for p in personas if not p.get("is_locked")]
-            locked = [p for p in personas if p.get("is_locked")]
-
-            options = []
-            for p in unlocked:
-                tags = ", ".join(p.get("tags", [])) if p.get("tags") else ""
-                desc = p.get("notes", tags) or "No description"
-                options.append((p["id"], f"👤 {p['alias']}", desc[:60]))
-
-            for p in locked:
-                locked_by = p.get("locked_by_session", "unknown")
-                options.append((p["id"], f"🔒 {p['alias']}", f"Locked by {locked_by}"))
-
-            def show_panel():
-                items = [[opt[1], opt[2]] for opt in options]
-
-                def on_select(idx):
-                    if idx < 0:
-                        return
-                    persona_id = options[idx][0]
-                    self._start_with_persona(persona_id, persona_url, backend=backend)
-
-                self.window.show_quick_panel(items, on_select)
-
-            sublime.set_timeout(show_panel, 0)
-
-        threading.Thread(target=fetch_and_show, daemon=True).start()
-
-    def _start_with_persona(self, persona_id: int, persona_url: str, backend: str = "claude") -> None:
-        """Acquire persona and start session."""
-        from . import persona_client
-        from .core import create_session
-        import threading
-        import uuid
-
-        def acquire_and_start():
-            session_id = f"sublime-{uuid.uuid4().hex[:8]}"
-
-            result = persona_client.acquire_persona(session_id, persona_id=persona_id, base_url=persona_url)
-
-            if "error" in result:
-                sublime.set_timeout(
-                    lambda: sublime.error_message(f"Failed to acquire persona: {result['error']}"),
-                    0
-                )
-                return
-
-            persona = result.get("persona", {})
-            ability = result.get("ability", {})
-            handoff_notes = result.get("handoff_notes")
-
-            profile_config = {
-                "model": ability.get("model") or persona.get("model") or "sonnet",
-                "system_prompt": ability.get("system_prompt") or persona.get("system_prompt") or "",
-                "persona_id": persona_id,
-                "persona_session_id": session_id,
-                "persona_url": persona_url,
-                "description": f"Persona: {persona.get('alias', 'unknown')}"
-            }
-
-            def start():
-                s = create_session(self.window, profile=profile_config, backend=backend)
-                if handoff_notes:
-                    s.output.text(f"\n*Handoff notes:* {handoff_notes}\n")
-                sublime.status_message(f"Acquired persona: {persona.get('alias', 'unknown')}")
-
-            sublime.set_timeout(start, 0)
-
-        threading.Thread(target=acquire_and_start, daemon=True).start()
-
     def _show_restart_picker(self, session, profiles, checkpoints):
         """Show profile/checkpoint picker for restart."""
-        from .core import create_session
-
         items = []
         actions = []
 

@@ -23,11 +23,11 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from settings import load_project_settings
 from logger import get_bridge_logger
-from permissions import match_permission_pattern, validate_bash_guardrails
+from permissions import match_any_permission_pattern, validate_bash_guardrails
 
 _logger = get_bridge_logger()
 
-from rpc_helpers import send, send_error, send_result, send_notification
+from rpc_helpers import send_error, send_result, send_notification
 from base import BaseBridge, run_bridge
 
 
@@ -362,17 +362,6 @@ class _StreamTextFilter:
         out = self._buf
         self._buf = ""
         return out
-
-
-async def _http_post(url: str, payload: dict, headers: dict, timeout: int = 600, verify_ssl: bool = True) -> dict:
-    import urllib.request
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-    loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(
-        None,
-        lambda: _http_post_sync(req, timeout, verify_ssl)
-    )
 
 
 def _http_post_sync(req, timeout: int = 600, verify_ssl: bool = True) -> dict:
@@ -1048,9 +1037,8 @@ class Bridge(BaseBridge):
                 if tool_name in ("Read", "Glob", "Grep", "Write", "Edit"):
                     return True, ""
             auto_allowed = settings.get("autoAllowedMcpTools", [])
-            for pattern in auto_allowed:
-                if match_permission_pattern(tool_name, args, pattern):
-                    return True, ""
+            if match_any_permission_pattern(tool_name, args, auto_allowed):
+                return True, ""
 
         self.permission_id += 1
         pid = self.permission_id

@@ -1,6 +1,6 @@
 """Data models for Claude Code output view."""
 from dataclasses import dataclass, field
-from typing import List, Optional, Dict, Callable, Any
+from typing import List, Optional, Dict, Callable
 
 from .constants import (
     TOOL_STATUS_PENDING as PENDING,
