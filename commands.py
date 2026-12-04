@@ -16,6 +16,7 @@ from .commands_ui import *        # noqa: F401,F403
 from .commands_voice import *     # noqa: F401,F403
 from .commands_nav import *       # noqa: F401,F403
 from .commands_dev import *       # noqa: F401,F403
+from .commands_debug import *     # noqa: F401,F403
 from .inline_edit import *        # noqa: F401,F403
 from .php_repl import *           # noqa: F401,F403
 from .php_formatter import *      # noqa: F401,F403
