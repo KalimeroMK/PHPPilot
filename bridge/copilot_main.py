@@ -16,6 +16,7 @@ except ImportError:
     SessionEventType = None
 
 
+from base import BaseBridge, run_bridge
 from rpc_helpers import send_error, send_result, send_notification
 
 def log(msg):
@@ -23,11 +24,12 @@ def log(msg):
     sys.stderr.flush()
 
 
-class CopilotBridge:
+class CopilotBridge(BaseBridge):
     def __init__(self):
+        # 1 GB, matching the Claude bridge
+        super().__init__(name="copilot", buffer_limit=1024 * 1024 * 1024)
         self.client = None
         self.session = None
-        self.running = True
         self.session_id = None
         self._query_req_id = None
         self._turn_start_time = 0
@@ -37,6 +39,9 @@ class CopilotBridge:
         self.pending_questions = {}
         self._got_first_delta = False
         self._perm_data_cache = {}  # toolCallId → extra tool_input from permission
+
+    def log(self, message: str) -> None:
+        log(message)
 
     async def handle_request(self, req: dict) -> None:
         method = req.get("method")
@@ -89,13 +94,12 @@ class CopilotBridge:
             config["system_message"] = {"content": system_prompt}
 
         # Load global MCP config and add our sublime server
-        import json as _json
         mcp_servers = {}
         global_mcp = os.path.expanduser("~/.copilot/mcp-config.json")
         if os.path.exists(global_mcp):
             try:
                 with open(global_mcp) as f:
-                    mcp_servers = _json.load(f).get("mcpServers", {})
+                    mcp_servers = json.load(f).get("mcpServers", {})
             except Exception:
                 pass
         mcp_server_path = os.path.join(
@@ -378,29 +382,5 @@ class CopilotBridge:
                 send_notification("message", {"type": "turn_usage", "usage": usage})
 
 
-async def main():
-    bridge = CopilotBridge()
-    log("Bridge started")
-
-    # Read JSON-RPC from stdin (1GB limit to match Claude bridge)
-    reader = asyncio.StreamReader(limit=1024 * 1024 * 1024)
-    protocol = asyncio.StreamReaderProtocol(reader)
-    await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
-
-    while bridge.running:
-        try:
-            line = await reader.readline()
-            if not line:
-                break
-            req = json.loads(line.decode().strip())
-            await bridge.handle_request(req)
-        except json.JSONDecodeError:
-            continue
-        except Exception as e:
-            log(f"Main loop error: {e}")
-
-    log("Bridge stopped")
-
-
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(run_bridge(CopilotBridge))

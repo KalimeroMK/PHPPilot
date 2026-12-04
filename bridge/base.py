@@ -1,7 +1,9 @@
 """Base bridge class with shared JSON-RPC loop and utilities.
 
-All backend bridges (Claude, OpenAI, Codex, Copilot) should inherit from
-BaseBridge and implement the abstract handle_request method.
+Every backend bridge (Claude, OpenAI, Kimi, Codex, Copilot) inherits from
+BaseBridge and implements handle_request. The loop lives here because each
+copy of it used to drift: one dispatched serially, so a permission response
+could not be read while the query that asked for it was still awaiting.
 """
 import asyncio
 import json
@@ -22,6 +24,11 @@ class BaseBridge:
         self.current_task: Optional[asyncio.Task] = None
         self.interrupted = False
 
+    def log(self, message: str) -> None:
+        """One diagnostic line. Bridges with their own log file override this."""
+        sys.stderr.write("[{}] {}\n".format(self.name, message))
+        sys.stderr.flush()
+
     @abstractmethod
     async def handle_request(self, req: dict) -> None:
         """Handle a single JSON-RPC request.
@@ -32,53 +39,59 @@ class BaseBridge:
         raise NotImplementedError
 
     async def run(self) -> None:
-        """Main loop — read JSON-RPC from stdin and dispatch requests."""
-        sys.stderr.write(f"=== {self.name.upper()} STARTING ===\n")
-        sys.stderr.flush()
+        """Attach a reader to stdin and dispatch everything that arrives."""
+        self.log("starting")
+        reader = await self.open_stdin()
+        self.log("StreamReader limit {} bytes".format(self.buffer_limit))
+        await self.dispatch_lines(reader)
 
+    async def open_stdin(self) -> asyncio.StreamReader:
+        """Wrap stdin in a StreamReader with this bridge's buffer limit."""
         loop = asyncio.get_running_loop()
         reader = asyncio.StreamReader(limit=self.buffer_limit)
         protocol = asyncio.StreamReaderProtocol(reader)
         await loop.connect_read_pipe(lambda: protocol, sys.stdin)
+        return reader
 
-        sys.stderr.write(f"=== StreamReader limit set to {self.buffer_limit} bytes ===\n")
-        sys.stderr.flush()
-
+    async def dispatch_lines(self, reader: asyncio.StreamReader) -> None:
+        """Read newline-delimited JSON-RPC and hand each request to a task."""
         while self.running:
             try:
                 line = await reader.readline()
                 if not line:
                     break
                 req = json.loads(line.decode())
-                # Don't await — handle requests concurrently so responses
-                # can be processed while a long-running query is active
+                if not isinstance(req, dict):
+                    # Valid JSON, wrong shape. Left alone it reached the
+                    # handler as a str and blew up where nothing could answer.
+                    send_error(None, -32600, "Invalid Request: expected a JSON object")
+                    self.log("ignored non-object request: {}".format(type(req).__name__))
+                    continue
+                # Never await here: a query can wait on a permission response
+                # that only arrives if this loop keeps reading.
                 asyncio.create_task(self._safe_handle(req))
             except asyncio.LimitOverrunError as e:
                 send_error(None, -32000, f"Message too large: {e}")
-                sys.stderr.write(f"!!! LIMIT OVERRUN: {e} !!!\n")
-                sys.stderr.flush()
+                self.log("limit overrun: {}".format(e))
                 try:
                     await reader.readuntil(b'\n')
                 except Exception:
                     pass
             except json.JSONDecodeError as e:
                 send_error(None, -32700, f"Parse error: {e}")
-                sys.stderr.write(f"JSON decode error: {e}\n")
-                sys.stderr.flush()
+                self.log("JSON decode error: {}".format(e))
             except Exception as e:
                 send_error(None, -32000, f"Internal error: {e}")
-                sys.stderr.write(f"Fatal error in reader: {e}\n")
-                sys.stderr.flush()
+                self.log("reader error: {}".format(e))
 
     async def _safe_handle(self, req: dict) -> None:
         """Wrap handle_request with error handling."""
         try:
             await self.handle_request(req)
         except Exception as e:
-            req_id = req.get("id")
+            req_id = req.get("id") if isinstance(req, dict) else None
             send_error(req_id, -32000, str(e))
-            sys.stderr.write(f"Request handler error: {e}\n")
-            sys.stderr.flush()
+            self.log("request handler error: {}".format(e))
 
     def serialize(self, obj: Any) -> Any:
         """Serialize dataclass objects to JSON-compatible dicts."""
