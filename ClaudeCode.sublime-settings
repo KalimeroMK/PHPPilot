@@ -160,6 +160,14 @@
     "php_format_on_save": true,
     "php_format_timeout": 15,
 
+    // When a .php file moves or is renamed, offer to make its namespace match
+    // the new location (from composer.json's psr-4 map) and update every
+    // `use` of the old fully qualified name across the project.
+    //   "ask"    — show what would change and wait for confirmation (default)
+    //   "always" — just do it
+    //   "never"  — leave it alone
+    "fix_namespace_on_move": "ask",
+
     // @quality and @branch run whichever of these the project configures
     // (pint.json, .php-cs-fixer*.php, phpstan.neon*, psalm.xml*).
     "php_pint": true,

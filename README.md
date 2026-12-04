@@ -2,7 +2,7 @@
 
 A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE & multi-model AI assistant for Sublime Text 4 — powered by [Kimi](https://kimi.ai/), [Google Gemini](https://deepmind.google/technologies/gemini/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), [DeepSeek](https://api-docs.deepseek.com/), and `LSP-intelephense`.
 
-**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 1024 unit tests.
+**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 1072 unit tests.
 
 **Repository:** https://github.com/KalimeroMK/PHPPilot
 
@@ -33,6 +33,7 @@ A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE
   - [Live Framework Autocomplete](#live-framework-autocomplete)
   - [PhpStorm Shortcuts, Test Runner & Live App REPL](#phpstorm-shortcuts-test-runner--live-app-repl)
   - [Step Debugging (Xdebug)](#step-debugging-xdebug)
+  - [Namespace Follows the File](#namespace-follows-the-file)
   - [@-Commands](#-commands)
   - [Laravel, Symfony & Yii Context Commands](#laravel-symfony--yii-context-commands)
   - [Related Files (Manual)](#related-files-manual)
@@ -97,6 +98,7 @@ Then open Sublime Text 4:
 | **PhpStorm Workflows** | — | `Alt+Enter` Smart Actions (LSP quick-fixes + AI), `Cmd+Alt+T` Source↔Test jump, `Cmd+Shift+Y` Run Test at Cursor (Pest/PHPUnit/Codeception), `Cmd+Shift+E` Live App REPL / Tinker Scratchpad, Pint / PHP-CS-Fixer auto-format on save |
 | **Inline Edit (`Cmd+I`)** | — | In-place editor rewrite with `[✓ Accept]` / `[✕ Reject]` phantom (`Cmd+Enter` / `Esc`) |
 | **Dev Workflows** | — | Slash switcher (`/claude`, `/kimi`, `/gemini`, `/ollama`, `/model`), `Fix Error at Cursor` (`Cmd+Shift+.`), `Review Branch`, `Generate PHP Test` |
+| **Namespace on Move** | — | Moving or renaming a `.php` file fixes its namespace from the `psr-4` map and updates every `use` of the old name |
 | **Step Debugging** | — | One-command Xdebug setup through the Debugger package, framework-aware `debugger_configurations`, and a `debug` tool that reads the live stack and evaluates in the paused frame |
 | **MCP Marketplace** | — | 21 curated MCP servers, one-click install |
 | **Skills Marketplace** | — | 27 curated skills (global / per-project) |
@@ -111,7 +113,7 @@ Then open Sublime Text 4:
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 1024 unit tests, mock Sublime API |
+| **Tests** | Minimal | 1072 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -155,7 +157,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | Auto-detects opened folders/files and offers one-click install of `LSP`, `LSP-intelephense` (`composer.json`), `Laravel Blade` (`artisan`), `PHP-Twig` (`bin/console`), `LSP-typescript`, `LSP-pyright`, `LSP-gopls`, `LSP-rust-analyzer` (auto-bootstrapping Package Control on fresh Sublime installs) |
-| **Comprehensive Test Suite** | 1024 unit tests covering all core utilities, running in ~6s with a mock Sublime API |
+| **Comprehensive Test Suite** | 1072 unit tests covering all core utilities, running in ~6s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -737,6 +739,33 @@ Designed to replace heavy PhpStorm workflows on ~250 MB RAM alongside `LSP-intel
 | `Cmd+Alt+T` / `Ctrl+Alt+T` | `PHPPilot: Jump Between Source and Test` | Jumps both ways between a PHP class and its Pest, PHPUnit, Symfony `tests/`, or Yii Codeception `Cest`/`Unit` test (offers to generate if missing) |
 | `Cmd+Shift+Y` / `Ctrl+Shift+Y` | `PHPPilot: Run PHP Test at Cursor` | Extracts the exact Pest `it()`/`test()`, PHPUnit `test*`/`#[Test]`, or Codeception method under cursor and runs it with `--filter` in the embedded PTY terminal |
 | `Cmd+Shift+E` / `Ctrl+Shift+E` | `PHPPilot: Run PHP in App (Tinker / Console)` | Evaluates selected PHP (or `PHPPilot: Open PHP Scratchpad`) inside the booted Laravel (`artisan tinker`), Symfony (`App\Kernel` + `$container`), or Yii (`Application`) container and renders JSON output in an inline phantom |
+
+### Namespace Follows the File
+
+Drag a class into another folder and its `namespace` is wrong, every `use` of
+it is wrong, and nothing tells you until something breaks. PHPPilot watches
+for the move and offers to fix both.
+
+It reads the `psr-4` map out of `composer.json` (including `autoload-dev`,
+longest directory first, so `src/Domain/` beats `src/`), works out the
+namespace the new location implies, rewrites the file's own declaration, and
+updates every fully qualified mention of the old name across the project:
+
+```php
+// app/Http/OrderController.php, before and after moving app/User.php → app/Models/
+use App\User;              →  use App\Models\User;
+use App\UserProfile;       →  use App\UserProfile;        // left alone
+public function show(User $user)  // the short name is untouched
+```
+
+A leading `\` is kept, so `new \App\User()` becomes `new \App\Models\User()`.
+Renaming the file renames the class too, since PSR-4 requires them to match.
+`vendor/`, `node_modules/`, `storage/`, `var/` and the rest are not searched.
+
+Controlled by `fix_namespace_on_move`: `"ask"` (default) shows what would
+change and waits, `"always"` just does it, `"never"` switches it off. There is
+also **`PHPPilot: Fix Namespace for This File`** in the palette for a file
+whose namespace drifted some other way.
 
 ### Step Debugging (Xdebug)
 
@@ -1381,7 +1410,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**1024 tests** covering all core utilities:
+**1072 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1417,6 +1446,9 @@ python3 -m unittest discover tests/          # add -v for per-test output
 - That every plugin-host module still parses as Python 3.8
 - That every command named in the palette, the menus and the keymaps is a
   class Sublime will actually register, and that none is registered twice
+- Namespace on move: the psr-4 lookup, that a longer class name with the same
+  prefix is not rewritten, that a root `\\` survives, and that the file's own
+  composer.json wins over another open project's
 - Xdebug: which configurations each project shape generates, that a hand-edited
   one is never overwritten, that no unexpandable `${...}` reaches the Debugger
   package, and the read-only debug tools against a fake session

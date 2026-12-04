@@ -52,6 +52,10 @@
         "command": "claude_open_php_scratchpad"
     },
     {
+        "caption": "PHPPilot: Fix Namespace for This File",
+        "command": "claude_fix_namespace"
+    },
+    {
         "caption": "PHPPilot: Set Up PHP Debugging (Xdebug)",
         "command": "claude_php_debug_setup"
     },
