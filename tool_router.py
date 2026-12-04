@@ -1,5 +1,4 @@
 """Tool routing and command parsing - self-contained unit for MCP tool dispatch."""
-import json
 from typing import Dict, Callable, Any, Optional, Tuple
 
 
@@ -57,16 +56,6 @@ def kwargs_handler(func_name: str, *param_names: str, required: Optional[list] =
         return f"return {func_name}({kwargs_str})"
 
     return handler
-
-
-def custom_handler(func_name: str, builder: Callable[[Dict[str, Any]], str]) -> Callable:
-    """Create a custom handler with full control over code generation.
-
-    Args:
-        func_name: Function name (for documentation)
-        builder: Function that takes args dict and returns Python code string
-    """
-    return builder
 
 
 # Default router with common Sublime tools

@@ -4,7 +4,7 @@ import subprocess
 import threading
 import json
 import os
-from typing import Dict, Any, Optional, Callable
+from typing import Dict, Optional, Callable
 
 
 class JsonRpcClient:
@@ -81,7 +81,6 @@ class JsonRpcClient:
 
     def send_wait(self, method: str, params: dict, timeout: float = 30.0) -> dict:
         """Send request and wait for response. Returns {"result": ...} or {"error": ...}."""
-        import time
         result = {}
         done = threading.Event()
 

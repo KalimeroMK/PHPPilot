@@ -9,7 +9,7 @@ import sublime
 import sublime_plugin
 
 from . import framework_nav, php_quality
-from .constants import OUTPUT_VIEW_SETTING
+from .constants import OUTPUT_VIEW_SETTING, RUNTIME_DIR
 
 _LAST_DIGESTS = {}
 _SAVE_SEQ = {}
@@ -82,7 +82,7 @@ def format_php_source(root, src_text, file_path="", settings=None, runner=None, 
             return None
         return updated if (updated and updated != src_text) else None
 
-    tmp_dir = os.path.join("/tmp", "sublime-claude-{}".format(os.getuid()))
+    tmp_dir = RUNTIME_DIR
     os.makedirs(tmp_dir, mode=0o700, exist_ok=True)
     fd, tmp_path = tempfile.mkstemp(prefix="fmt_", suffix=".php", dir=tmp_dir)
     try:

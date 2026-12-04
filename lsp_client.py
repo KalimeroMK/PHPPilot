@@ -76,10 +76,6 @@ def is_package_installed(name, exists=os.path.exists):
     return any(exists(p) for p in candidates)
 
 
-def is_lsp_installed():
-    return is_package_installed("LSP")
-
-
 def resolve_view(window, file_path):
     """Find or transiently open the view for file_path. Returns (view, error)."""
     if not window:

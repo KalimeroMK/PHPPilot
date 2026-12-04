@@ -5,14 +5,32 @@ import tempfile
 
 
 def _ensure_runtime_dir() -> str:
-    if hasattr(os, "getuid"):
+    """Private directory for the MCP socket, logs and scratch files.
+
+    Every process that talks over the socket (plugin host, bridge subprocess,
+    mcp/server.py) computes this path, so it is derived from the environment
+    they all share. The ownership check matters because the /tmp fallback is a
+    guessable path another local user could create first.
+    """
+    xdg = os.environ.get("XDG_RUNTIME_DIR")
+    if xdg and os.path.isdir(xdg):
+        path = os.path.join(xdg, "sublime-claude")
+    elif hasattr(os, "getuid"):
         path = "/tmp/sublime-claude-{}".format(os.getuid())
     else:
         path = os.path.join(tempfile.gettempdir(), "sublime-claude")
+
     os.makedirs(path, mode=0o700, exist_ok=True)
     if hasattr(os, "chmod"):
         try:
             os.chmod(path, 0o700)
+        except OSError:
+            pass
+    if hasattr(os, "getuid") and not os.path.islink(path):
+        try:
+            if os.stat(path).st_uid != os.getuid():
+                raise RuntimeError(
+                    "runtime dir {} is owned by another user; refusing to use it".format(path))
         except OSError:
             pass
     return path

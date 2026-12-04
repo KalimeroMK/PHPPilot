@@ -12,7 +12,7 @@ import sublime
 import sublime_plugin
 
 from . import backends
-from .constants import OUTPUT_VIEW_SETTING
+from .constants import OUTPUT_VIEW_SETTING, RUNTIME_DIR
 from .core import get_active_session
 
 _PENDING_EDITS = {}
@@ -153,7 +153,7 @@ def run_inline_llm(instruction, selected_code, file_path="", surrounding_context
             clean_model = inline_override or "haiku"
         else:
             kimi_bin = _find_binary("kimi", ("~/.kimi-code/bin/kimi", "/opt/homebrew/bin/kimi", "/usr/local/bin/kimi"))
-            empty_skills = os.path.join("/tmp", "sublime-claude-{}".format(os.getuid()), "empty_skills")
+            empty_skills = os.path.join(RUNTIME_DIR, "empty_skills")
             os.makedirs(empty_skills, mode=0o700, exist_ok=True)
             cmd = [kimi_bin, "-p", prompt, "--output-format", "stream-json", "--skills-dir", empty_skills]
             if clean_model:

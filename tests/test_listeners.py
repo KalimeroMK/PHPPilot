@@ -119,6 +119,64 @@ class OnCloseTest(ListenerTestBase):
         self.assertEqual(session.stopped, 1)
 
 
+class ConfirmCloseSessionViewTest(ListenerTestBase):
+    """The confirm-and-close flow Cmd+W and on_pre_close both go through."""
+
+    def setUp(self):
+        super().setUp()
+        self.core = load("core")
+        self._orig_dialog = sublime.ok_cancel_dialog
+
+    def tearDown(self):
+        sublime.ok_cancel_dialog = self._orig_dialog
+        super().tearDown()
+
+    def test_confirming_stops_the_session_and_closes_the_view(self):
+        view = FakeView(vid=11, is_output=True)
+        session = FakeSession()
+        self.sessions[11] = session
+        sublime.ok_cancel_dialog = lambda *a, **k: True
+
+        self.core.confirm_close_session_view(view)
+
+        self.assertEqual(session.stopped, 1)
+        self.assertEqual(view.closed, 1)
+        self.assertNotIn(11, self.sessions)
+
+    def test_cancelling_leaves_the_session_alone(self):
+        view = FakeView(vid=12, is_output=True)
+        session = FakeSession()
+        self.sessions[12] = session
+        sublime.ok_cancel_dialog = lambda *a, **k: False
+
+        self.core.confirm_close_session_view(view)
+
+        self.assertEqual(session.stopped, 0)
+        self.assertEqual(view.closed, 0)
+        self.assertIn(12, self.sessions)
+
+    def test_view_with_no_session_closes_without_asking(self):
+        view = FakeView(vid=13, is_output=True)
+        asked = []
+        sublime.ok_cancel_dialog = lambda *a, **k: asked.append(1) or True
+
+        self.core.confirm_close_session_view(view)
+
+        self.assertEqual(asked, [])
+        self.assertEqual(view.closed, 1)
+
+    def test_session_that_never_initialized_closes_without_asking(self):
+        view = FakeView(vid=14, is_output=True)
+        self.sessions[14] = FakeSession(initialized=False)
+        asked = []
+        sublime.ok_cancel_dialog = lambda *a, **k: asked.append(1) or True
+
+        self.core.confirm_close_session_view(view)
+
+        self.assertEqual(asked, [])
+        self.assertEqual(view.closed, 1)
+
+
 class OnPostSaveTest(ListenerTestBase):
     def _session_with_output(self):
         session = FakeSession()

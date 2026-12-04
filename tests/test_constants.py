@@ -10,7 +10,8 @@ from constants import (
     USER_SETTINGS_DIR, USER_SETTINGS_FILE, USER_PROFILES_DIR,
     PROJECT_SETTINGS_DIR, PROJECT_SUBLIME_TOOLS_DIR,
     SETTINGS_FILE, PROFILES_FILE, SESSIONS_FILE, MCP_CONFIG_FILE,
-    MCP_SOCKET_PATH, BRIDGE_LOG_PATH, LOG_PREFIX_INFO, LOG_PREFIX_ERROR,
+    MCP_SOCKET_PATH, BRIDGE_LOG_PATH, RUNTIME_DIR,
+    LOG_PREFIX_INFO, LOG_PREFIX_ERROR,
     OUTPUT_VIEW_SETTING, FONT_SIZE,
     STATUS_ACTIVE_WORKING, STATUS_ACTIVE_IDLE,
     STATUS_INACTIVE_WORKING, STATUS_INACTIVE_IDLE,
@@ -49,10 +50,18 @@ class ConstantsTest(unittest.TestCase):
         self.assertEqual(MCP_CONFIG_FILE, ".mcp.json")
 
     def test_mcp_socket_path(self):
-        self.assertTrue(MCP_SOCKET_PATH.startswith("/tmp/"))
+        self.assertEqual(os.path.dirname(MCP_SOCKET_PATH), RUNTIME_DIR)
 
     def test_bridge_log_path(self):
-        self.assertTrue(BRIDGE_LOG_PATH.startswith("/tmp/"))
+        self.assertEqual(os.path.dirname(BRIDGE_LOG_PATH), RUNTIME_DIR)
+
+    def test_runtime_dir_is_private(self):
+        """Anything in here is readable by whoever can enter the directory."""
+        self.assertTrue(os.path.isdir(RUNTIME_DIR))
+        if hasattr(os, "getuid"):
+            st = os.stat(RUNTIME_DIR)
+            self.assertEqual(st.st_uid, os.getuid())
+            self.assertEqual(st.st_mode & 0o077, 0, "runtime dir is group/world accessible")
 
     def test_log_prefixes(self):
         self.assertEqual(LOG_PREFIX_INFO, "  ")

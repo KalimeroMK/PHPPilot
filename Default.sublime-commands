@@ -140,6 +140,10 @@
         "command": "claude_code_clear"
     },
     {
+        "caption": "PHPPilot: Undo Clear Output",
+        "command": "claude_undo_clear"
+    },
+    {
         "caption": "PHPPilot: Undo Message",
         "command": "claude_undo_message"
     },

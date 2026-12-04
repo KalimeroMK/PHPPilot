@@ -1,11 +1,8 @@
 """Claude Code UI, slash-input, link, fold, and memory commands."""
-import json
 import os
-import platform
 import sublime
 import sublime_plugin
 
-from . import backends
 from .command_parser import CommandParser
 from .core import get_active_session, get_session_for_view, create_session
 from .output_models import ToolCall
@@ -23,7 +20,9 @@ class ClaudeCodeTogglePermissionModeCommand(sublime_plugin.WindowCommand):
 
     def run(self):
         settings = sublime.load_settings("ClaudeCode.sublime-settings")
-        current = settings.get("permission_mode", "default")
+        # Same default as session_bridge.start(), or the picker shows a mode
+        # the running session is not in.
+        current = settings.get("permission_mode", "acceptEdits")
 
         items = []
         current_idx = 0
@@ -208,13 +207,6 @@ class ClaudeSubmitInputCommand(sublime_plugin.TextCommand):
 
 
 
-class ClaudeReplaceContentCommand(sublime_plugin.TextCommand):
-    """Replace entire view content."""
-    def run(self, edit, content):
-        self.view.replace(edit, sublime.Region(0, self.view.size()), content)
-
-
-
 class ClaudeInsertNewlineCommand(sublime_plugin.TextCommand):
     """Insert newline in input mode (Shift+Enter)."""
     def run(self, edit):
@@ -334,7 +326,11 @@ class ClaudeClearNotificationsCommand(sublime_plugin.WindowCommand):
                 result = json.loads(data.decode().strip())
                 notifications = result.get("notifications", [])
             except Exception as e:
-                sublime.set_timeout(lambda: sublime.status_message(f"notalone not available: {e}"), 0)
+                # Bind the text now: Python clears `e` when the except block
+                # ends, so a lambda reading it later raises NameError instead
+                # of showing the message.
+                msg = "notalone not available: {}".format(e)
+                sublime.set_timeout(lambda: sublime.status_message(msg), 0)
                 return
 
             if not notifications:
@@ -373,7 +369,8 @@ class ClaudeClearNotificationsCommand(sublime_plugin.WindowCommand):
                 sock.close()
                 sublime.set_timeout(lambda: sublime.status_message(f"Cleared notification {nid}"), 0)
             except Exception as e:
-                sublime.set_timeout(lambda: sublime.status_message(f"Failed to clear: {e}"), 0)
+                msg = "Failed to clear: {}".format(e)
+                sublime.set_timeout(lambda: sublime.status_message(msg), 0)
 
         threading.Thread(target=fetch, daemon=True).start()
 
@@ -412,27 +409,6 @@ class ClaudeQuestionKeyCommand(sublime_plugin.TextCommand):
         s = get_session_for_view(self.view)
         if s:
             s.output.handle_question_key(key)
-
-
-# --- Quick Prompts ---
-
-QUICK_PROMPTS = {
-    "refresh": "Re-read docs/agent/knowledge_index.md and the relevant guide for the current task. Then continue.",
-    "retry": "That didn't work. Read the error carefully and try again with a different approach.",
-    "continue": "Continue.",
-}
-
-
-
-class ClaudeQuickPromptCommand(sublime_plugin.TextCommand):
-    """Send a quick prompt by key."""
-    def run(self, edit, key: str):
-        s = get_session_for_view(self.view)
-        if not s:
-            return
-        prompt = QUICK_PROMPTS.get(key)
-        if prompt and s.initialized and not s.working:
-            s.query(prompt)
 
 
 class ClaudePasteImageCommand(sublime_plugin.TextCommand):

@@ -12,7 +12,7 @@ from .output_models import (
     PERM_DENY,
     PermissionRequest,
 )
-from .permissions import make_auto_allow_pattern, match_permission_pattern
+from .permissions import make_auto_allow_patterns, match_any_permission_pattern
 
 
 class PermissionUIRendererMixin:
@@ -62,10 +62,9 @@ class PermissionUIRendererMixin:
         # Stale permission cleanup is handled by clear_all_permissions() on query completion
 
         # Check if tool is auto-allowed for session (match against saved patterns)
-        for pattern in self.auto_allow_tools:
-            if match_permission_pattern(tool, tool_input, pattern):
-                callback(PERM_ALLOW)
-                return
+        if match_any_permission_pattern(tool, tool_input, self.auto_allow_tools):
+            callback(PERM_ALLOW)
+            return
 
         # Check if user chose "allow for 30s" recently
         now = time.time()
@@ -198,11 +197,14 @@ class PermissionUIRendererMixin:
         # Create descriptive "Always" button based on what pattern will be saved
         always_hint = ""
         if tool == "Bash" and "command" in tool_input:
-            # Preview the pattern that make_auto_allow_pattern would create
-            pattern = make_auto_allow_pattern(tool, tool_input)
-            if pattern != tool and "(" in pattern:
-                # Extract the specifier part: "Bash(git:*)" → "git:*"
-                always_hint = f" `{pattern[pattern.index('(')+1:-1]}`"
+            # Preview every pattern the Always button would save
+            specifiers = [
+                p[p.index("(") + 1:-1]
+                for p in make_auto_allow_patterns(tool, tool_input)
+                if p != tool and "(" in p
+            ]
+            if specifiers:
+                always_hint = " " + ", ".join(f"`{spec}`" for spec in specifiers)
         elif tool in ("Read", "Write", "Edit") and "file_path" in tool_input:
             import os
             dir_path = os.path.dirname(tool_input["file_path"])
@@ -313,9 +315,9 @@ class PermissionUIRendererMixin:
 
         # Handle "allow all" - save to project settings and remember for this session
         if response == PERM_ALLOW_ALL:
-            pattern = make_auto_allow_pattern(tool, tool_input)
-            self.auto_allow_tools.add(pattern)
-            self._save_auto_allowed_tool(pattern)
+            for pattern in make_auto_allow_patterns(tool, tool_input):
+                self.auto_allow_tools.add(pattern)
+                self._save_auto_allowed_tool(pattern)
             response = PERM_ALLOW
 
         # Handle "allow 30s" - set timed auto-allow
@@ -402,13 +404,10 @@ class PermissionUIRendererMixin:
             perm = self._permission_queue.pop(0)
 
             # Check if auto-allowed now (user may have clicked "Always" or "30s")
-            auto_allowed = False
-            for pattern in self.auto_allow_tools:
-                if match_permission_pattern(perm.tool, perm.tool_input, pattern):
-                    perm.callback(PERM_ALLOW)
-                    auto_allowed = True
-                    break
+            auto_allowed = match_any_permission_pattern(
+                perm.tool, perm.tool_input, self.auto_allow_tools)
             if auto_allowed:
+                perm.callback(PERM_ALLOW)
                 continue
 
             now = time.time()

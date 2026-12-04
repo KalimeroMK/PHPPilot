@@ -10,7 +10,6 @@ import os
 import sys
 import shutil
 import time
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 
@@ -21,7 +20,7 @@ def log(msg: str) -> None:
     sys.stderr.flush()
 
 
-from rpc_helpers import send, send_error, send_result, send_notification
+from rpc_helpers import send_error, send_result, send_notification
 
 
 # ── Command → Tool Conversions ──────────────────────────────────────────

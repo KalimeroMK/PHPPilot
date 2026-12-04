@@ -6,7 +6,6 @@ Socket lifecycle and eval dispatch live here; editor/symbol/view tools live in
 """
 import json
 import os
-from pathlib import Path
 import socket
 import threading
 import time

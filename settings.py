@@ -1,8 +1,6 @@
 """Shared settings loading utilities."""
-import json
 import os
 import time
-from pathlib import Path
 from typing import Dict, Tuple
 
 # Simple TTL cache for project settings to avoid repeated disk I/O

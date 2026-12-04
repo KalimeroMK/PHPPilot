@@ -1,7 +1,6 @@
 """Logging utilities for Claude Code plugin."""
 import os
 from typing import Optional
-from pathlib import Path
 
 
 class Logger:
@@ -123,29 +122,3 @@ def get_plugin_logger() -> Logger:
 
     return _plugin_logger
 
-
-# Convenience functions
-def log_bridge(message: str, context: str = "") -> None:
-    """Log a message to the bridge log."""
-    logger = get_bridge_logger()
-    if context:
-        logger = ContextLogger(logger, context)
-    logger.info(message)
-
-
-def log_bridge_error(message: str, context: str = "") -> None:
-    """Log an error to the bridge log."""
-    logger = get_bridge_logger()
-    if context:
-        logger = ContextLogger(logger, context)
-    logger.error(message)
-
-
-def log_plugin(message: str) -> None:
-    """Log a message to the plugin console."""
-    get_plugin_logger().info(message)
-
-
-def log_plugin_error(message: str) -> None:
-    """Log an error to the plugin console."""
-    get_plugin_logger().error(message)

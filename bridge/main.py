@@ -16,12 +16,10 @@ from typing import Any, Dict, List, Optional, Tuple
 # Import shared utilities
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from settings import load_project_settings
-from logger import get_bridge_logger, ContextLogger
+from logger import get_bridge_logger
 
 from permissions import (
-    parse_permission_pattern,
-    extract_bash_commands,
-    match_permission_pattern,
+    match_any_permission_pattern,
     validate_bash_guardrails,
 )
 
@@ -112,7 +110,7 @@ def serialize(obj: Any) -> Any:
     return obj
 
 
-from rpc_helpers import send, send_error, send_result, send_notification
+from rpc_helpers import send_error, send_result, send_notification
 
 
 class Bridge:
@@ -596,11 +594,10 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
                 settings = load_project_settings(self.cwd)
                 auto_allowed = settings.get("autoAllowedMcpTools", [])
 
-                # Check if tool matches any auto-allow pattern (supports fine-grained patterns)
-                for pattern in auto_allowed:
-                    if match_permission_pattern(tool_name, tool_input, pattern):
-                        _bridge_log(f"can_use_tool: auto-allowed {tool_name} (matched pattern: {pattern})\n")
-                        return PermissionResultAllow(updated_input=tool_input)
+                # Check if the whole command is covered (supports fine-grained patterns)
+                if match_any_permission_pattern(tool_name, tool_input, auto_allowed):
+                    _bridge_log(f"can_use_tool: auto-allowed {tool_name}\n")
+                    return PermissionResultAllow(updated_input=tool_input)
 
                 # No auto-allow match, fall through to permission dialog below
 
@@ -610,10 +607,9 @@ You are subsession **{subsession_id}**. Call signal_complete(session_id={view_id
             auto_allowed = settings.get("autoAllowedMcpTools", [])
 
             # Check if tool matches any auto-allow pattern (supports fine-grained patterns)
-            for pattern in auto_allowed:
-                if match_permission_pattern(tool_name, tool_input, pattern):
-                    _bridge_log(f"can_use_tool: auto-allowed {tool_name} (matched pattern: {pattern})\n")
-                    return PermissionResultAllow(updated_input=tool_input)
+            if match_any_permission_pattern(tool_name, tool_input, auto_allowed):
+                _bridge_log(f"can_use_tool: auto-allowed {tool_name}\n")
+                return PermissionResultAllow(updated_input=tool_input)
 
         self.permission_id += 1
         pid = self.permission_id
