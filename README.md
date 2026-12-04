@@ -2,7 +2,7 @@
 
 A lightweight (~250 MB RAM) PHP, **Laravel**, **Symfony**, and **Yii2/Yii3** IDE & multi-model AI assistant for Sublime Text 4 — powered by [Kimi](https://kimi.ai/), [Google Gemini](https://deepmind.google/technologies/gemini/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), [DeepSeek](https://api-docs.deepseek.com/), and `LSP-intelephense`.
 
-**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 890 unit tests.
+**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended into a full-featured PHP framework IDE suite with live string autocomplete, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, Pint/PHP-CS-Fixer/PHPStan/Psalm integration, MCP & Skills marketplaces, and 952 unit tests.
 
 **Repository:** https://github.com/KalimeroMK/PHPPilot
 
@@ -109,7 +109,7 @@ Then open Sublime Text 4:
 | **Generate Commit** | — | Generate commit message from `git diff --staged` |
 | **Git Status** | — | Show `git status --short` in output view |
 | **LSP Tools** | hover, definition, references, symbols, workspace_symbols, diagnostics | + completion, signature_help, type_definition, implementation, call_hierarchy, inlay_hint, rename, code_action (14 total) |
-| **Tests** | Minimal | 890 unit tests, mock Sublime API |
+| **Tests** | Minimal | 952 unit tests, mock Sublime API |
 
 [↑ Back to Top](#table-of-contents)
 
@@ -153,7 +153,7 @@ This build extends the base project with additional features, bug fixes, and a f
 | **Blade & Livewire Navigation** | Cmd/Ctrl+Click resolves `<x-forms.input />` and `<livewire:brand.table />` component tags, which carry no quotes and so were invisible to the helper-call resolver |
 | **Full LSP Tool Surface** | 14 `lsp` subcommands give Claude the language server's own view of the code — `completion` (what is callable here), `signature_help`, `type_definition`, `implementation`, `call_hierarchy`, `inlay_hint`, `rename` and `code_action`, alongside the original hover/definition/references/symbols/diagnostics |
 | **LSP Install Check** | Auto-detects opened folders/files and offers one-click install of `LSP`, `LSP-intelephense` (`composer.json`), `Laravel Blade` (`artisan`), `PHP-Twig` (`bin/console`), `LSP-typescript`, `LSP-pyright`, `LSP-gopls`, `LSP-rust-analyzer` (auto-bootstrapping Package Control on fresh Sublime installs) |
-| **Comprehensive Test Suite** | 890 unit tests covering all core utilities, running in ~2.6s with a mock Sublime API |
+| **Comprehensive Test Suite** | 952 unit tests covering all core utilities, running in ~5s with a mock Sublime API |
 
 ### Bug Fixes
 
@@ -1323,7 +1323,7 @@ cd ~/PhpstormProjects/sublime-claude
 python3 -m unittest discover tests/          # add -v for per-test output
 ```
 
-**890 tests** covering all core utilities:
+**952 tests** covering all core utilities:
 - Context window gauge, session tags, drag-drop, usage graph
 - Attach commands (image/file auto-detect, MIME mapping)
 - Swarm monitor (status icons, session tracking)
@@ -1350,6 +1350,13 @@ python3 -m unittest discover tests/          # add -v for per-test output
 - LSP result formatters, the client's async-thread guard, and all 14 subcommands
   against a fake client — including that `rename` and `code_action` write nothing
   without `--apply`
+- Permission patterns: that a Bash chain is only allowed when every command in
+  it is covered, that `$(...)` and backticks are looked inside, and that a
+  directory grant cannot be escaped with `..`
+- The shared bridge loop: concurrent dispatch, parse errors, handler
+  exceptions, and that no bridge reimplements it
+- Persona picker, the close-session dialog, and the git helpers
+- That every plugin-host module still parses as Python 3.8
 - LSP install detection by marker file, and permission patterns for the `lsp`
   subcommand
 - Migration replay: column types, modifiers, `morphs`/`timestamps`/`softDeletes`
