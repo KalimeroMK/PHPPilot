@@ -5,8 +5,9 @@ description = "Claude Code integration for Sublime Text — Extended Edition"
 readme = "README.md"
 license = {text = "MIT"}
 # Applies to the bridge subprocess (bridge/*.py), which runs on its own
-# interpreter. Plugin-root modules load in Sublime's plugin host instead and
-# are kept 3.8-syntax-clean (checked by tests/test_py38_syntax.py).
+# interpreter. Plugin-root modules load in Sublime's plugin host instead
+# (3.14, see .python-version) and are kept 3.8-syntax-clean for ST <= 4200;
+# tests/test_py38_syntax.py checks it.
 requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 4 - Beta",

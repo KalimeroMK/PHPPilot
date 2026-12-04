@@ -1,9 +1,10 @@
 """Plugin-host modules must parse as Python 3.8.
 
-Sublime Text 4's plugin host runs 3.8. Only bridge/*.py and claude_agent_sdk/
-run on the user's own interpreter (3.10+ per pyproject.toml), so everything
-else has to stay 3.8-syntax-clean or the package fails to load with a
-SyntaxError and no usable error in the console.
+The package declares 3.14 in .python-version, and since build 4207 that is the
+only modern plugin host Sublime ships. The modules are still kept
+3.8-syntax-clean because ST <= 4200 has a 3.8 host and accepts the package
+under that alias. bridge/*.py and claude_agent_sdk/ are exempt: they run on
+the user's own interpreter (3.10+ per pyproject.toml).
 """
 import ast
 import os
