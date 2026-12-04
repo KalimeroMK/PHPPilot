@@ -279,7 +279,8 @@ Examples:
                     "description": """Read the running PHP debug session (Xdebug through the Debugger package). Commands:
 - status                → is a session running, is it paused, and where
 - stack [limit]         → the call stack at the current stop (default 20 frames)
-- scopes                → the variable scopes loaded at the selected frame
+- scopes                → which variable scopes exist at the selected frame
+- locals [scope]        → the variables in that scope with their values (default Locals)
 - evaluate <expression> → evaluate in the paused frame, e.g. evaluate $order->total
 
 Everything is read-only except `evaluate`, which runs the expression in the
@@ -292,6 +293,8 @@ source in that case, ask the user to hit the breakpoint first.
 Examples:
   debug("status")
   debug("stack 10")
+  debug("locals")
+  debug("locals Superglobals")
   debug("evaluate $this->order->items->count()")""",
                     "inputSchema": {
                         "type": "object",

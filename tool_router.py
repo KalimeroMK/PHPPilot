@@ -239,8 +239,11 @@ def create_sublime_router() -> ToolRouter:
             except ValueError:
                 return "return {'error': 'Usage: stack [limit]'}"
             return f"return debug_stack({limit})"
-        if action in ("scopes", "variables", "vars"):
+        if action == "scopes":
             return "return debug_scopes()"
+        if action in ("locals", "variables", "vars"):
+            scope = rest or "Locals"
+            return f"return debug_locals({scope!r})"
         if action in ("evaluate", "eval"):
             if not rest:
                 return "return {'error': 'Usage: evaluate <expression>'}"

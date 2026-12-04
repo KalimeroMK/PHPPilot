@@ -361,6 +361,77 @@ class FakeCore:
         asyncio.new_event_loop().run_until_complete(coro)
 
 
+class FakeScope:
+    def __init__(self, name, children=None):
+        self.name = name
+        self.value = None
+        self._children = children or []
+
+    async def children(self):
+        return self._children
+
+
+class FakeVariable:
+    def __init__(self, name, value):
+        self.name = name
+        self.value = value
+
+
+class VariablesTest(unittest.TestCase):
+    def setUp(self):
+        self.window = MagicMock()
+
+    def _session(self, scopes, paused=True):
+        session = FakeSession(paused=paused)
+        session.variables = scopes
+        return session
+
+    def test_locals_are_expanded_with_their_values(self):
+        scope = FakeScope("Locals", [FakeVariable("$total", "0"),
+                                     FakeVariable("$items", "array(2)")])
+        box, event = php_debug.variables_async(
+            self.window, "Locals",
+            debugger_module=_debugger_module_for(self._session([scope])),
+            core_module=FakeCore)
+        self.assertTrue(event.wait(timeout=1))
+        self.assertIsNone(box["error"])
+        self.assertEqual(box["value"]["count"], 2)
+        self.assertIn("$total = 0", box["value"]["summary"])
+
+    def test_the_scope_name_is_matched_case_insensitively(self):
+        scope = FakeScope("Superglobals", [FakeVariable("$_GET", "array(0)")])
+        box, event = php_debug.variables_async(
+            self.window, "superglobals",
+            debugger_module=_debugger_module_for(self._session([scope])),
+            core_module=FakeCore)
+        self.assertTrue(event.wait(timeout=1))
+        self.assertEqual(box["value"]["scope"], "Superglobals")
+
+    def test_an_unknown_scope_lists_the_real_ones(self):
+        box, event = php_debug.variables_async(
+            self.window, "Nope",
+            debugger_module=_debugger_module_for(self._session([FakeScope("Locals")])),
+            core_module=FakeCore)
+        self.assertTrue(event.is_set())
+        self.assertIn("Locals", box["error"])
+
+    def test_a_running_session_refuses(self):
+        box, event = php_debug.variables_async(
+            self.window, "Locals",
+            debugger_module=_debugger_module_for(self._session([], paused=False)),
+            core_module=FakeCore)
+        self.assertTrue(event.is_set())
+        self.assertIn("running", box["error"])
+
+    def test_an_empty_scope_says_so(self):
+        box, event = php_debug.variables_async(
+            self.window, "Locals",
+            debugger_module=_debugger_module_for(self._session([FakeScope("Locals", [])])),
+            core_module=FakeCore)
+        self.assertTrue(event.wait(timeout=1))
+        self.assertEqual(box["value"]["summary"], "  (empty)")
+
+
 class EvaluateTest(unittest.TestCase):
     def setUp(self):
         self.window = MagicMock()
@@ -426,9 +497,16 @@ class ToolRouterTest(unittest.TestCase):
     def test_stack_with_a_non_number(self):
         self.assertIn("error", self._code("stack soon"))
 
-    def test_scopes_has_aliases(self):
-        for cmd in ("scopes", "variables", "vars"):
-            self.assertEqual(self._code(cmd), "return debug_scopes()")
+    def test_scopes_lists_the_scope_names(self):
+        self.assertEqual(self._code("scopes"), "return debug_scopes()")
+
+    def test_locals_reads_values_and_defaults_to_the_locals_scope(self):
+        for cmd in ("locals", "variables", "vars"):
+            self.assertEqual(self._code(cmd), "return debug_locals('Locals')")
+
+    def test_locals_takes_a_scope_name(self):
+        self.assertEqual(self._code("locals Superglobals"),
+                         "return debug_locals('Superglobals')")
 
     def test_evaluate_passes_the_whole_expression(self):
         code = self._code("evaluate $order->items->count()")

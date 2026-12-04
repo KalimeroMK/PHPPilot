@@ -395,40 +395,24 @@ def scopes(window, debugger_module=None):
     }
 
 
-def evaluate_async(window, expression, debugger_module=None, core_module=None, context="repl"):
-    """Start an evaluate in the paused frame.
+def _async_box(core, coro_factory, on_missing_core="The Debugger package is not installed."):
+    """Run a coroutine on the Debugger package's loop; report through a box.
 
-    Returns (box, event). The caller waits on the event off the main thread,
-    because the Debugger package drives its event loop on the main one and
-    blocking it here would deadlock the very response we are waiting for.
+    The caller waits on the event off the main thread, because the Debugger
+    package drives its event loop on the main one and blocking it here would
+    deadlock the very response we are waiting for.
     """
     box = {"value": None, "error": None}
     event = threading.Event()
 
-    session = active_session(window, debugger_module)
-    if session is None:
-        box["error"] = "No debug session."
-        event.set()
-        return box, event
-    if not getattr(session, "is_paused", False):
-        box["error"] = "The session is running; evaluate only works at a stop."
-        event.set()
-        return box, event
-
-    core = core_module or _core_module()
     if core is None:
-        box["error"] = "The Debugger package is not installed."
+        box["error"] = on_missing_core
         event.set()
         return box, event
 
     async def run():
         try:
-            response = await session.evaluate_expression(expression, context)
-            box["value"] = {
-                "expression": expression,
-                "result": getattr(response, "result", None),
-                "type": getattr(response, "type", None),
-            }
+            box["value"] = await coro_factory()
         except Exception as e:
             box["error"] = str(e)
         finally:
@@ -440,3 +424,83 @@ def evaluate_async(window, expression, debugger_module=None, core_module=None, c
         box["error"] = str(e)
         event.set()
     return box, event
+
+
+def _paused_session(window, debugger_module, action):
+    """(session, error). Reads of runtime state only make sense at a stop."""
+    session = active_session(window, debugger_module)
+    if session is None:
+        return None, "No debug session."
+    if not getattr(session, "is_paused", False):
+        return None, "The session is running; {} only works at a stop.".format(action)
+    return session, None
+
+
+def variables_async(window, scope_name="Locals", debugger_module=None, core_module=None):
+    """Expand one scope into name/value pairs.
+
+    `scopes` can only list what is already loaded, which is the scope names.
+    The values live behind an async children() call, so this is the one that
+    actually answers "what are the locals here".
+    """
+    session, error = _paused_session(window, debugger_module, "reading variables")
+    if error:
+        box = {"value": None, "error": error}
+        event = threading.Event()
+        event.set()
+        return box, event
+
+    wanted = (scope_name or "Locals").lower()
+    scopes_loaded = list(getattr(session, "variables", None) or [])
+    match = None
+    for scope in scopes_loaded:
+        if getattr(scope, "name", "").lower() == wanted:
+            match = scope
+            break
+    if match is None:
+        box = {"value": None, "error": "No scope named {!r}. Loaded: {}".format(
+            scope_name, ", ".join(getattr(s, "name", "?") for s in scopes_loaded) or "none")}
+        event = threading.Event()
+        event.set()
+        return box, event
+
+    async def read():
+        children = await match.children()
+        rows = []
+        for child in children:
+            rows.append({"name": getattr(child, "name", "?"),
+                         "value": getattr(child, "value", None)})
+        return {
+            "scope": getattr(match, "name", scope_name),
+            "count": len(rows),
+            "variables": rows,
+            "summary": "\n".join("  {} = {}".format(r["name"], r["value"]) for r in rows)
+                       or "  (empty)",
+        }
+
+    return _async_box(core_module or _core_module(), read)
+
+
+def evaluate_async(window, expression, debugger_module=None, core_module=None, context="repl"):
+    """Start an evaluate in the paused frame.
+
+    Returns (box, event). The caller waits on the event off the main thread,
+    because the Debugger package drives its event loop on the main one and
+    blocking it here would deadlock the very response we are waiting for.
+    """
+    session, error = _paused_session(window, debugger_module, "evaluate")
+    if error:
+        box = {"value": None, "error": error}
+        event = threading.Event()
+        event.set()
+        return box, event
+
+    async def run():
+        response = await session.evaluate_expression(expression, context)
+        return {
+            "expression": expression,
+            "result": getattr(response, "result", None),
+            "type": getattr(response, "type", None),
+        }
+
+    return _async_box(core_module or _core_module(), run)

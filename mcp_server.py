@@ -357,6 +357,7 @@ class MCPSocketServer(MCPEditorHandlersMixin, MCPSessionAndTerminalHandlersMixin
             "debug_status": self._debug_status,
             "debug_stack": self._debug_stack,
             "debug_scopes": self._debug_scopes,
+            "debug_locals": self._debug_locals,
             "debug_evaluate": self._debug_evaluate,
             "terminal_run": self._terminal_run,
             "list_tools": self._list_tools,

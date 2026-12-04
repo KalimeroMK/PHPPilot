@@ -26,6 +26,11 @@ class MCPDebugHandlersMixin:
     def _debug_scopes(self) -> dict:
         return php_debug.scopes(self._get_window())
 
+    def _debug_locals(self, scope: str = "Locals") -> dict:
+        box, event = php_debug.variables_async(self._get_window(), scope)
+        return {"_wait_debug": True, "_box": box, "_event": event,
+                "_timeout": EVALUATE_TIMEOUT}
+
     def _debug_evaluate(self, expression: str) -> dict:
         expression = (expression or "").strip()
         if not expression:
