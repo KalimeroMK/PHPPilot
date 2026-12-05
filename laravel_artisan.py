@@ -68,7 +68,9 @@ def run(root, args, command="php artisan", timeout=DEFAULT_TIMEOUT, runner=None)
     `command` is a setting so a dockerised app can use
     "docker compose exec -T app php artisan".
     """
-    runner = runner or _default_run
+    if runner is None:
+        from . import remote_bridge
+        runner = remote_bridge.get_runner_for_root(root, _default_run)
     argv = shlex.split(command) + list(args)
     code, out, err = runner(root, argv, timeout)
     return code == 0, out, err

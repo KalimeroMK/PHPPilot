@@ -21,5 +21,6 @@ from .inline_edit import *        # noqa: F401,F403
 from .php_repl import *           # noqa: F401,F403
 from .php_formatter import *      # noqa: F401,F403
 from .php_namespace import *     # noqa: F401,F403
+from .commands_remote import *    # noqa: F401,F403
 
 __all__ = []

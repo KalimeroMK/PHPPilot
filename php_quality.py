@@ -47,10 +47,28 @@ def _default_run(root, argv, timeout):
         return 127, "", str(e)
 
 
+def _resolve_runner(root, runner):
+    if runner is not None:
+        return runner
+    from . import remote_bridge
+    return remote_bridge.get_runner_for_root(root, _default_run)
+
+
 def tool_path(root, name, exists=os.path.exists):
     """The project's own binary, else the bare name to try on PATH."""
     local = os.path.join(root, "vendor", "bin", name)
-    return local if exists(local) else name
+    if exists(local):
+        return local
+    try:
+        from . import remote_bridge
+        gw = remote_bridge.get_gateway_for_path(root)
+        if gw and gw.is_connected():
+            key = "has_" + name.replace("-", "_")
+            if (gw.server_info or {}).get(key):
+                return "./vendor/bin/" + name
+    except Exception:
+        pass
+    return name
 
 
 def has_config(root, names, exists=os.path.exists):
@@ -121,7 +139,7 @@ def parse_pint(out):
 def pint(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
          exists=os.path.exists, fix=False):
     """What Pint would reformat. `fix=True` actually rewrites the files."""
-    runner = runner or _default_run
+    runner = _resolve_runner(root, runner)
     argv = shlex.split(command) if command else [tool_path(root, "pint", exists)]
     if not fix:
         argv.append("--test")
@@ -158,7 +176,7 @@ def parse_phpstan(out):
 def phpstan(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
             exists=os.path.exists, level=None, memory_limit="512M"):
     """PHPStan/Larastan findings for the given paths."""
-    runner = runner or _default_run
+    runner = _resolve_runner(root, runner)
     argv = shlex.split(command) if command else [tool_path(root, "phpstan", exists)]
     argv += ["analyse", "--error-format=json", "--no-progress"]
     if memory_limit:
@@ -178,7 +196,7 @@ def phpstan(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None
 def php_cs_fixer(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
                  exists=os.path.exists, fix=False):
     """What PHP-CS-Fixer (standard in Symfony/Yii) would reformat."""
-    runner = runner or _default_run
+    runner = _resolve_runner(root, runner)
     argv = shlex.split(command) if command else [tool_path(root, "php-cs-fixer", exists)]
     argv.append("fix")
     if not fix:
@@ -218,7 +236,7 @@ def parse_psalm(out):
 def psalm(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
           exists=os.path.exists):
     """Psalm static analysis findings for the given paths."""
-    runner = runner or _default_run
+    runner = _resolve_runner(root, runner)
     argv = shlex.split(command) if command else [tool_path(root, "psalm", exists)]
     argv += ["--output-format=json", "--no-progress"]
     argv += [_rel(root, p) for p in (paths or [])]

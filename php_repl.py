@@ -62,7 +62,9 @@ def _result_printer_php(b64):
 def execute_php_in_app(project_root, php_code, settings=None, runner=None, timeout=20):
     """Evaluate `php_code` inside the project's booted Laravel, Symfony, Yii, or Composer context."""
     settings = settings or {}
-    runner = runner or laravel_artisan._default_run
+    if runner is None:
+        from . import remote_bridge
+        runner = remote_bridge.get_runner_for_root(project_root, laravel_artisan._default_run)
     prepared = prepare_php_eval_code(php_code)
     if not prepared:
         return {"ok": False, "framework": None, "output": "", "error": "Empty PHP snippet", "elapsed_ms": 0}

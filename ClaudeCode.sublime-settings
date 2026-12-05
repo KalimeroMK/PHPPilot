@@ -189,5 +189,24 @@
     "php_phpstan_memory_limit": "512M",
 
     // Seconds before a Pint/PHP-CS-Fixer/PHPStan/Psalm run is given up on.
-    "php_timeout": 120
+    "php_timeout": 120,
+
+    // ─── Remote Gateway & SSH Bridge (JetBrains Gateway / Zed Remote style) ─
+
+    // Automatically forward the remote server's Xdebug port (-R 9003:127.0.0.1:9003)
+    // over the SSH bridge so remote PHP requests hit your local Sublime breakpoints.
+    "remote_forward_xdebug": true,
+    "remote_xdebug_port": 9003,
+
+    // Maximum number of project files to synchronize into the local mirror workspace
+    // (~/.cache/phppilot-remote/<host>/<project>).
+    "remote_sync_max_files": 3000,
+
+    // Optional path to a custom SSH private key (e.g. "~/.ssh/id_ed25519").
+    // Leave empty to use your default SSH agent and ~/.ssh/config.
+    // "remote_ssh_key": "",
+
+    // Bookmarked remote servers shown in `PHPPilot: Remote Gateway — Connect to Server (SSH)...`
+    // Example: ["ssh://root@10.0.0.10/srv/code/my-app", "deploy@prod.example.com:/var/www/app"]
+    "remote_hosts": []
 }

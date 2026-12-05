@@ -174,6 +174,15 @@ def start_terminal(window, view, cwd=None, cmd=None):
     if not cwd and window.folders():
         cwd = window.folders()[0]
     if not cmd:
+        try:
+            from . import remote_bridge
+            gw = remote_bridge.get_gateway_for_window(window) or remote_bridge.get_gateway_for_path(cwd)
+            if gw and gw.is_connected():
+                cmd = remote_bridge.build_ssh_pty_command(gw.spec)
+                cwd = gw.local_root
+        except Exception:
+            pass
+    if not cmd:
         cmd = [os.environ.get("SHELL", "/bin/bash"), "-i", "-l"]
 
     terminal = Terminal(view)

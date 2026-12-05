@@ -142,6 +142,41 @@
                             }
                         ]
                     },
+                    {
+                        "caption": "Remote Gateway (SSH Bridge)",
+                        "children": [
+                            {
+                                "caption": "Connect to Server (SSH)...",
+                                "command": "claude_remote_connect"
+                            },
+                            {
+                                "caption": "Disconnect",
+                                "command": "claude_remote_disconnect"
+                            },
+                            {
+                                "caption": "Sync Workspace Now",
+                                "command": "claude_remote_sync"
+                            },
+                            { "caption": "-" },
+                            {
+                                "caption": "Open Remote File...",
+                                "command": "claude_remote_open_file"
+                            },
+                            {
+                                "caption": "Search Remote Codebase (ripgrep)...",
+                                "command": "claude_remote_search"
+                            },
+                            { "caption": "-" },
+                            {
+                                "caption": "Forward Port / Xdebug Tunnel...",
+                                "command": "claude_remote_forward_port"
+                            },
+                            {
+                                "caption": "Status & Connection Info",
+                                "command": "claude_remote_status"
+                            }
+                        ]
+                    },
                     { "caption": "-" },
                     {
                         "caption": "Clear Output",

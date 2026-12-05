@@ -62,8 +62,17 @@ def format_php_source(root, src_text, file_path="", settings=None, runner=None, 
     if not root or not src_text:
         return None
     settings = settings or {}
-    runner = runner or php_quality._default_run
     timeout = settings.get("php_format_timeout", 15)
+
+    if runner is None:
+        try:
+            from . import remote_bridge
+            gw = remote_bridge.get_gateway_for_path(root)
+            if gw and gw.is_connected():
+                return gw.format_php(src_text, timeout=timeout)
+        except Exception:
+            pass
+        runner = php_quality._default_run
 
     tool_name, _probe_argv, is_docker = _detect_formatter_argv(root, "probe.php", settings, exists=exists)
     if not tool_name:

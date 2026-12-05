@@ -139,6 +139,34 @@ def build_configurations(root, framework=None, exists=os.path.exists, port=XDEBU
     }
     configs.append(listen)
 
+    remote_path_mapping = None
+    remote_xdebug_port = port
+    try:
+        from . import remote_bridge
+        gw = remote_bridge.get_gateway_for_path(root)
+        if gw:
+            remote_path_mapping = gw.spec.remote_path
+            remote_xdebug_port = int(gw.spec.xdebug_port or port)
+        elif root and exists(os.path.join(root, ".phppilot-remote.json")):
+            import json as _json
+            raw_meta = _read(os.path.join(root, ".phppilot-remote.json"))
+            meta_obj = _json.loads(raw_meta) if raw_meta else {}
+            spec_obj = meta_obj.get("spec") or {}
+            remote_path_mapping = spec_obj.get("remote_path")
+            remote_xdebug_port = int(spec_obj.get("xdebug_port") or port)
+    except Exception:
+        remote_path_mapping = None
+
+    if remote_path_mapping:
+        configs.append({
+            "name": "Listen for Xdebug (Remote SSH Bridge)",
+            "type": "php",
+            "request": "launch",
+            "port": remote_xdebug_port,
+            "pathMappings": {remote_path_mapping: "${workspaceFolder}"},
+            GENERATED_MARK: True,
+        })
+
     if _uses_sail(root, exists):
         configs.append({
             "name": "Listen for Xdebug (Sail)",

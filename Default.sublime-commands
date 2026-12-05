@@ -380,5 +380,33 @@
     {
         "caption": "PHPPilot: Update Plugin",
         "command": "claude_update_plugin"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Connect to Server (SSH)...",
+        "command": "claude_remote_connect"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Disconnect",
+        "command": "claude_remote_disconnect"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Sync Workspace Now",
+        "command": "claude_remote_sync"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Open Remote File...",
+        "command": "claude_remote_open_file"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Search Remote Codebase (ripgrep)...",
+        "command": "claude_remote_search"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Forward Port / Xdebug Tunnel...",
+        "command": "claude_remote_forward_port"
+    },
+    {
+        "caption": "PHPPilot: Remote Gateway — Status & Connection Info",
+        "command": "claude_remote_status"
     }
 ]
