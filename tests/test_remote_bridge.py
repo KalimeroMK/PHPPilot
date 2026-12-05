@@ -325,6 +325,109 @@ class RemoteAgentAndGatewayIntegrationTest(unittest.TestCase):
             elif hasattr(sublime, "find_resources"):
                 delattr(sublime, "find_resources")
 
+    def test_attach_folder_replaces_previous_remote_mirror_and_hides_marker_file(self):
+        class DummyWindow:
+            def __init__(self, pdata):
+                self._pdata = pdata
+            def project_data(self):
+                return self._pdata
+            def set_project_data(self, data):
+                self._pdata = data
+
+        old_remote = os.path.join(remote_bridge.DEFAULT_CACHE_ROOT, "10.0.0.1_22", "old_11111111")
+        new_remote = os.path.join(remote_bridge.DEFAULT_CACHE_ROOT, "10.0.0.1_22", "new_22222222")
+        win = DummyWindow({
+            "folders": [
+                {"path": old_remote, "name": "old [root@10.0.0.1]"},
+                {"path": "/Users/dev/local-notes"},
+            ]
+        })
+        spec = remote_bridge.parse_remote_spec("ssh://root@10.0.0.1/srv/code/new")
+        commands_remote._attach_folder_to_window(win, new_remote, spec)
+        folders = win.project_data()["folders"]
+        self.assertEqual(len(folders), 2)
+        self.assertEqual(folders[0]["path"], new_remote)
+        self.assertEqual(folders[0]["file_exclude_patterns"], [".phppilot-remote.json"])
+        self.assertEqual(folders[1]["path"], "/Users/dev/local-notes")
+
+    def test_multi_project_parent_mount_round_robin_skeleton_and_subfolders_named_yii(self):
+        parent_root = os.path.join(self.tmp_dir, "parent_srv_code")
+        # Create a subfolder named 'yii' (directory, NOT a yii binary file) and 'alpha_big' + 'zitcha'
+        os.makedirs(os.path.join(parent_root, "yii", "src"), exist_ok=True)
+        os.makedirs(os.path.join(parent_root, "alpha_big", "deep"), exist_ok=True)
+        os.makedirs(os.path.join(parent_root, "zitcha", "app"), exist_ok=True)
+        os.makedirs(os.path.join(parent_root, "empty_project", "config"), exist_ok=True)
+        os.makedirs(os.path.join(parent_root, ".cache"), exist_ok=True)
+        os.makedirs(os.path.join(parent_root, "worktrees"), exist_ok=True)
+
+        with open(os.path.join(parent_root, ".cache", "ignored.php"), "w", encoding="utf-8") as f:
+            f.write("<?php // skipped")
+        for idx in range(20):
+            with open(os.path.join(parent_root, "alpha_big", "deep", "File{}.php".format(idx)), "w", encoding="utf-8") as f:
+                f.write("<?php // alpha")
+        with open(os.path.join(parent_root, "zitcha", "app", "Order.php"), "w", encoding="utf-8") as f:
+            f.write("<?php // zitcha")
+        with open(os.path.join(parent_root, "yii", "src", "Widget.php"), "w", encoding="utf-8") as f:
+            f.write("<?php // yii dir")
+
+        spec = remote_bridge.RemoteTargetSpec(
+            host="parent.remote.local",
+            user="root",
+            port=22,
+            remote_path=parent_root,
+        )
+        transport = remote_bridge.DirectAgentTransport(parent_root)
+        session = remote_bridge.RemoteGatewaySession(spec, transport=transport, cache_root=self.cache_root)
+        info = session.connect()
+        # A directory named 'yii' must NOT be detected as the yii2 binary
+        self.assertEqual(info["framework"], "php")
+
+        # Sync with a tight max_files=6 budget: round-robin must still include zitcha and yii!
+        stats = session.sync_workspace(max_files=6)
+        self.assertTrue(stats["truncated"])
+        self.assertTrue(os.path.isfile(os.path.join(session.local_root, "zitcha", "app", "Order.php")))
+        self.assertTrue(os.path.isfile(os.path.join(session.local_root, "yii", "src", "Widget.php")))
+        # Directory skeleton up to depth 2 is created even for empty_project/config
+        self.assertTrue(os.path.isdir(os.path.join(session.local_root, "empty_project", "config")))
+        self.assertFalse(os.path.exists(os.path.join(session.local_root, ".cache")))
+
+    def test_dynamic_subproject_vendor_bin_in_exec_and_format_php(self):
+        parent_root = os.path.join(self.tmp_dir, "parent_multi")
+        sub_proj = os.path.join(parent_root, "sub_laravel")
+        vendor_bin = os.path.join(sub_proj, "vendor", "bin")
+        os.makedirs(vendor_bin, exist_ok=True)
+        os.makedirs(os.path.join(sub_proj, "app"), exist_ok=True)
+        with open(os.path.join(sub_proj, "composer.json"), "w", encoding="utf-8") as f:
+            f.write("{}")
+
+        # Create a fake executable `pint` inside sub_laravel/vendor/bin/pint
+        pint_script = os.path.join(vendor_bin, "pint")
+        with open(pint_script, "w", encoding="utf-8") as f:
+            f.write("#!{}\nimport sys\np = sys.argv[1]\nopen(p, 'w').write('<?php\\n// formatted by subproject pint\\n')\n".format(sys.executable))
+        os.chmod(pint_script, 0o755)
+
+        spec = remote_bridge.RemoteTargetSpec(
+            host="multi.remote.local",
+            user="root",
+            port=22,
+            remote_path=parent_root,
+        )
+        session = remote_bridge.RemoteGatewaySession(
+            spec,
+            transport=remote_bridge.DirectAgentTransport(parent_root),
+            cache_root=self.cache_root,
+        )
+        session.connect()
+        session.sync_workspace()
+
+        target_local_file = os.path.join(session.local_root, "sub_laravel", "app", "Demo.php")
+        formatted = php_formatter.format_php_source(
+            os.path.join(session.local_root, "sub_laravel"),
+            "<?php echo 1;",
+            file_path=target_local_file,
+        )
+        self.assertEqual(formatted, "<?php\n// formatted by subproject pint\n")
+
 
 if __name__ == "__main__":
     unittest.main()

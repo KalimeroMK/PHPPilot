@@ -5,6 +5,7 @@ streamed directly over `ssh user@host python3 -u -c ...` to any remote Linux,
 macOS, or container host without pre-installing packages on the server.
 """
 import base64
+from collections import deque
 import hashlib
 import json
 import os
@@ -32,6 +33,21 @@ DEFAULT_SKIP_DIRS = {
     "target",
     "dist",
     "build",
+    "tmp",
+    "temp",
+    "cache",
+    ".cache",
+    "worktrees",
+    ".worktrees",
+    ".phpunit",
+    ".phpunit.cache",
+    ".next",
+    ".nuxt",
+    ".output",
+    ".turbo",
+    ".vite",
+    "coverage",
+    "~",
 }
 
 SKIP_FILENAMES = {
@@ -82,15 +98,16 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _env_with_extra_path(project_root: str = "") -> dict:
+def _env_with_extra_path(run_cwd: str = "", fallback_root: str = "") -> dict:
     env = dict(os.environ)
     parts = [p for p in env.get("PATH", "").split(os.pathsep) if p]
     seen = set(parts)
-    if project_root:
-        vendor_bin = os.path.join(project_root, "vendor", "bin")
-        if os.path.isdir(vendor_bin) and vendor_bin not in seen:
-            parts.insert(0, vendor_bin)
-            seen.add(vendor_bin)
+    for candidate_root in (fallback_root, run_cwd):
+        if candidate_root:
+            vendor_bin = os.path.join(candidate_root, "vendor", "bin")
+            if os.path.isdir(vendor_bin) and vendor_bin not in seen:
+                parts.insert(0, vendor_bin)
+                seen.add(vendor_bin)
     for extra in EXTRA_PATH_DIRS:
         if extra and extra not in seen and os.path.isdir(extra):
             parts.append(extra)
@@ -100,11 +117,11 @@ def _env_with_extra_path(project_root: str = "") -> dict:
 
 
 def detect_remote_framework(root: str) -> str:
-    if os.path.exists(os.path.join(root, "artisan")):
+    if os.path.isfile(os.path.join(root, "artisan")):
         return "laravel"
-    if os.path.exists(os.path.join(root, "bin", "console")):
+    if os.path.isfile(os.path.join(root, "bin", "console")):
         return "symfony"
-    if os.path.exists(os.path.join(root, "yii")) or os.path.exists(os.path.join(root, "yii.bat")):
+    if os.path.isfile(os.path.join(root, "yii")) or os.path.isfile(os.path.join(root, "yii.bat")):
         comp = os.path.join(root, "composer.json")
         if os.path.isfile(comp):
             try:
@@ -199,6 +216,72 @@ class RemoteAgentServer:
             "has_codecept": _has_bin("codecept"),
         }
 
+    def _scan_single_dir(
+        self,
+        dirpath: str,
+        skip_dirs: set,
+        include_binary: bool,
+        max_file_size: int,
+        sort_top_level: bool = False,
+    ) -> tuple:
+        rel_dir = self._rel_path(dirpath)
+        try:
+            entries = list(os.scandir(dirpath))
+        except OSError:
+            return [], []
+
+        raw_dirs = []
+        raw_files = []
+        for entry in entries:
+            name = entry.name
+            try:
+                is_dir = entry.is_dir(follow_symlinks=False)
+                is_file = entry.is_file(follow_symlinks=False)
+            except OSError:
+                continue
+            if is_dir:
+                if name in skip_dirs:
+                    continue
+                if rel_dir == "bootstrap" and name == "cache":
+                    continue
+                raw_dirs.append(name)
+            elif is_file:
+                if name in SKIP_FILENAMES:
+                    continue
+                ext = os.path.splitext(name)[1].lower()
+                if not include_binary and ext in BINARY_EXTENSIONS:
+                    continue
+                try:
+                    st = entry.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if max_file_size > 0 and st.st_size > max_file_size:
+                    continue
+                raw_files.append((name, st.st_size, st.st_mtime))
+
+        if sort_top_level:
+            sorted_dirs = sorted(
+                raw_dirs,
+                key=lambda d: (
+                    0 if d in _PRIORITY_RANK else (2 if d in _DEPRIORITIZED_TOP_DIRS else 1),
+                    _PRIORITY_RANK.get(d, 0),
+                    d.lower(),
+                ),
+            )
+        else:
+            sorted_dirs = sorted(raw_dirs)
+
+        raw_files.sort(key=lambda item: item[0])
+        file_items = []
+        for fname, fsize, fmtime in raw_files:
+            full = os.path.join(dirpath, fname)
+            file_items.append({
+                "path": self._rel_path(full),
+                "size": fsize,
+                "mtime": fmtime,
+            })
+        return sorted_dirs, file_items
+
     def handle_list_files(self, params: dict) -> dict:
         max_files = int(params.get("max_files") or 10000)
         max_file_size = int(params.get("max_file_size") or (2 * 1024 * 1024))
@@ -208,58 +291,87 @@ class RemoteAgentServer:
             skip_dirs.update(str(x) for x in extra_skip)
         include_binary = bool(params.get("include_binary", False))
 
-        files = []
-        truncated = False
         if not os.path.isdir(self.project_root):
-            return {"files": [], "total": 0, "truncated": False}
+            return {"files": [], "dirs": [], "total": 0, "truncated": False}
 
-        for dirpath, dirnames, filenames in os.walk(self.project_root):
-            rel_dir = self._rel_path(dirpath)
-            filtered_dirs = [
-                d for d in dirnames
-                if d not in skip_dirs
-                and not (rel_dir == "bootstrap" and d == "cache")
-            ]
-            if rel_dir in (".", ""):
-                dirnames[:] = sorted(
-                    filtered_dirs,
-                    key=lambda d: (
-                        0 if d in _PRIORITY_RANK else (2 if d in _DEPRIORITIZED_TOP_DIRS else 1),
-                        _PRIORITY_RANK.get(d, 0),
-                        d.lower(),
-                    ),
+        files = []
+        dirs_skeleton = []
+        truncated = False
+
+        top_dirs, root_files = self._scan_single_dir(
+            self.project_root,
+            skip_dirs,
+            include_binary,
+            max_file_size,
+            sort_top_level=True,
+        )
+
+        for rf in root_files:
+            if len(files) >= max_files:
+                truncated = True
+                break
+            files.append(rf)
+
+        # Collect directory skeleton up to depth 2 and prepare per-top-dir BFS iterators
+        def _bfs_top_dir(top_name: str):
+            top_abs = os.path.join(self.project_root, top_name)
+            q = deque([(top_abs, 1)])
+            while q:
+                curr_dir, depth = q.popleft()
+                sub_dirs, dir_files = self._scan_single_dir(
+                    curr_dir,
+                    skip_dirs,
+                    include_binary,
+                    max_file_size,
+                    sort_top_level=False,
                 )
-            else:
-                dirnames[:] = sorted(filtered_dirs)
-            for fname in sorted(filenames):
-                if fname in SKIP_FILENAMES:
-                    continue
-                ext = os.path.splitext(fname)[1].lower()
-                if not include_binary and ext in BINARY_EXTENSIONS:
-                    continue
-                full = os.path.join(dirpath, fname)
+                for sd in sub_dirs:
+                    sd_abs = os.path.join(curr_dir, sd)
+                    q.append((sd_abs, depth + 1))
+                for fitem in dir_files:
+                    yield fitem
+
+        for td in top_dirs:
+            td_abs = os.path.join(self.project_root, td)
+            dirs_skeleton.append(self._rel_path(td_abs))
+            sub_dirs, _ = self._scan_single_dir(
+                td_abs,
+                skip_dirs,
+                include_binary,
+                max_file_size,
+                sort_top_level=False,
+            )
+            for sd in sub_dirs:
+                dirs_skeleton.append(self._rel_path(os.path.join(td_abs, sd)))
+
+        # Fair Round-Robin across top-level directory BFS streams so every top-level
+        # folder (or sub-project in a multi-project parent mount) gets an equal share
+        # of max_files before any huge single folder consumes the quota.
+        streams = deque(_bfs_top_dir(td) for td in top_dirs)
+        while streams and not truncated:
+            gen = streams.popleft()
+            try:
+                item = next(gen)
+            except StopIteration:
+                continue
+            if len(files) >= max_files:
+                truncated = True
+                break
+            files.append(item)
+            streams.append(gen)
+
+        if not truncated and streams:
+            for gen in streams:
                 try:
-                    st = os.stat(full)
-                except OSError:
-                    continue
-                if not os.path.isfile(full):
-                    continue
-                if max_file_size > 0 and st.st_size > max_file_size:
-                    continue
-                rel = self._rel_path(full)
-                files.append({
-                    "path": rel,
-                    "size": st.st_size,
-                    "mtime": st.st_mtime,
-                })
-                if len(files) >= max_files:
+                    next(gen)
                     truncated = True
                     break
-            if truncated:
-                break
+                except StopIteration:
+                    continue
 
         return {
             "files": files,
+            "dirs": dirs_skeleton,
             "total": len(files),
             "truncated": truncated,
         }
@@ -482,6 +594,36 @@ class RemoteAgentServer:
                 continue
         return {"matches": matches, "total": len(matches), "engine": "python"}
 
+    def _resolve_subproject_root(self, rel_cwd_or_path: str) -> str:
+        if not rel_cwd_or_path:
+            return self.project_root
+        try:
+            candidate = self._safe_abs_path(rel_cwd_or_path)
+        except ValueError:
+            return self.project_root
+        if not os.path.isdir(candidate):
+            candidate = os.path.dirname(candidate)
+        curr = candidate
+        root_norm = os.path.normpath(self.project_root)
+        markers = (
+            "composer.json",
+            "pint.json",
+            "pint.json.dist",
+            ".php-cs-fixer.php",
+            ".php-cs-fixer.dist.php",
+            os.path.join("vendor", "bin"),
+        )
+        while curr and (curr == root_norm or curr.startswith(root_norm + os.sep)):
+            if any(os.path.exists(os.path.join(curr, m)) for m in markers):
+                return curr
+            if curr == root_norm:
+                break
+            parent = os.path.dirname(curr)
+            if parent == curr:
+                break
+            curr = parent
+        return candidate if os.path.isdir(candidate) else self.project_root
+
     def handle_exec_command(self, params: dict) -> dict:
         argv = params.get("argv")
         command = params.get("command")
@@ -489,7 +631,7 @@ class RemoteAgentServer:
         stdin_text = params.get("stdin")
         rel_cwd = params.get("cwd") or ""
 
-        cwd = self._safe_abs_path(rel_cwd) if rel_cwd else self.project_root
+        run_cwd = self._resolve_subproject_root(rel_cwd) if rel_cwd else self.project_root
         if not argv:
             if not command:
                 return {"returncode": 1, "stdout": "", "stderr": "Missing argv or command", "elapsed_ms": 0}
@@ -515,12 +657,12 @@ class RemoteAgentServer:
         try:
             p = subprocess.Popen(
                 argv,
-                cwd=cwd,
+                cwd=run_cwd,
                 stdin=subprocess.PIPE if stdin_text is not None else None,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 universal_newlines=True,
-                env=_env_with_extra_path(self.project_root),
+                env=_env_with_extra_path(run_cwd, self.project_root),
             )
             out, err = p.communicate(input=stdin_text, timeout=timeout)
             elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -557,23 +699,29 @@ class RemoteAgentServer:
             return {"ok": False, "changed": False, "content": src_text}
         timeout = float(params.get("timeout") or 15.0)
         tool_pref = params.get("tool")  # "pint" | "php-cs-fixer" | None
-        env = _env_with_extra_path(self.project_root)
+        rel_target = params.get("cwd") or params.get("path") or ""
+        run_cwd = self._resolve_subproject_root(rel_target)
+        env = _env_with_extra_path(run_cwd, self.project_root)
 
-        pint_bin = os.path.join(self.project_root, "vendor", "bin", "pint")
+        pint_bin = os.path.join(run_cwd, "vendor", "bin", "pint")
+        if not os.path.isfile(pint_bin):
+            pint_bin = os.path.join(self.project_root, "vendor", "bin", "pint")
         if not os.path.isfile(pint_bin):
             pint_bin = shutil.which("pint", path=env.get("PATH", "")) or ""
 
-        fixer_bin = os.path.join(self.project_root, "vendor", "bin", "php-cs-fixer")
+        fixer_bin = os.path.join(run_cwd, "vendor", "bin", "php-cs-fixer")
+        if not os.path.isfile(fixer_bin):
+            fixer_bin = os.path.join(self.project_root, "vendor", "bin", "php-cs-fixer")
         if not os.path.isfile(fixer_bin):
             fixer_bin = shutil.which("php-cs-fixer", path=env.get("PATH", "")) or ""
 
         has_pint_cfg = any(
-            os.path.isfile(os.path.join(self.project_root, n))
+            os.path.isfile(os.path.join(run_cwd, n))
             for n in ("pint.json", "pint.json.dist")
-        ) or os.path.isfile(os.path.join(self.project_root, "vendor", "bin", "pint"))
+        ) or os.path.isfile(os.path.join(run_cwd, "vendor", "bin", "pint"))
 
         has_fixer_cfg = any(
-            os.path.isfile(os.path.join(self.project_root, n))
+            os.path.isfile(os.path.join(run_cwd, n))
             for n in (".php-cs-fixer.php", ".php-cs-fixer.dist.php")
         )
 
@@ -603,7 +751,8 @@ class RemoteAgentServer:
                 argv = [bin_path, tmp_path, "--quiet"]
             else:
                 argv = [bin_path, "fix", tmp_path, "--quiet", "--using-cache=no"]
-            res = self.handle_exec_command({"argv": argv, "timeout": timeout})
+            rel_run_cwd = self._rel_path(run_cwd) if run_cwd != self.project_root else ""
+            res = self.handle_exec_command({"argv": argv, "timeout": timeout, "cwd": rel_run_cwd})
             if res.get("returncode") != 0:
                 return {
                     "ok": False,

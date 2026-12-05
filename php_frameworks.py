@@ -27,11 +27,12 @@ _YII_ALIAS = re.compile(
 
 def detect_php_framework(root, exists=os.path.exists):
     """Return 'laravel' | 'symfony' | 'yii3' | 'yii2' | None."""
-    if exists(os.path.join(root, "artisan")):
+    check_file = os.path.isfile if exists is os.path.exists else exists
+    if check_file(os.path.join(root, "artisan")):
         return "laravel"
-    if exists(os.path.join(root, "bin", "console")):
+    if check_file(os.path.join(root, "bin", "console")):
         return "symfony"
-    if exists(os.path.join(root, "yii")) or exists(os.path.join(root, "yii.bat")):
+    if check_file(os.path.join(root, "yii")) or check_file(os.path.join(root, "yii.bat")):
         composer_check = os.path.join(root, "composer.json")
         if exists(composer_check):
             try:

@@ -42,15 +42,30 @@ def _attach_folder_to_window(window: sublime.Window, folder_path: str, spec: rem
     if not window:
         return
     data = window.project_data() or {}
-    folders = list(data.get("folders") or [])
+    raw_folders = list(data.get("folders") or [])
     norm_target = os.path.normpath(folder_path)
-    already = any(os.path.normpath(f.get("path", "")) == norm_target for f in folders if isinstance(f, dict))
-    if not already:
-        folders.insert(0, {
-            "path": folder_path,
-            "name": "{} [{}]".format(spec.project_name, spec.ssh_destination),
-        })
-    data["folders"] = folders
+    cache_prefix = os.path.normpath(remote_bridge.DEFAULT_CACHE_ROOT)
+
+    kept_folders = []
+    for f in raw_folders:
+        if not isinstance(f, dict):
+            continue
+        fpath = os.path.normpath(f.get("path", ""))
+        if (
+            fpath == norm_target
+            or fpath == cache_prefix
+            or fpath.startswith(cache_prefix + os.sep)
+            or os.path.isfile(os.path.join(fpath, ".phppilot-remote.json"))
+        ):
+            continue
+        kept_folders.append(f)
+
+    kept_folders.insert(0, {
+        "path": folder_path,
+        "name": "{} [{}]".format(spec.project_name, spec.ssh_destination),
+        "file_exclude_patterns": [".phppilot-remote.json"],
+    })
+    data["folders"] = kept_folders
     settings = dict(data.get("settings") or {})
     settings["phppilot_remote"] = spec.to_dict()
     data["settings"] = settings

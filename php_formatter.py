@@ -71,9 +71,9 @@ def format_php_source(root, src_text, file_path="", settings=None, runner=None, 
     if runner is None:
         try:
             from . import remote_bridge
-            gw = remote_bridge.get_gateway_for_path(root)
+            gw = remote_bridge.get_gateway_for_path(file_path or root)
             if gw and gw.is_connected():
-                return gw.format_php(src_text, timeout=timeout)
+                return gw.format_php(src_text, timeout=timeout, file_path=file_path, cwd=root)
         except Exception:
             pass
         runner = php_quality._default_run

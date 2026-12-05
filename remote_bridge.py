@@ -438,6 +438,14 @@ class RemoteGatewaySession:
             os.makedirs(self.local_root, exist_ok=True)
             listing = self.transport.call("list_files", {"max_files": max_files}, timeout=timeout)
             remote_files = listing.get("files") or []
+            remote_dirs = listing.get("dirs") or []
+
+            for rel_dir in remote_dirs:
+                if rel_dir:
+                    try:
+                        os.makedirs(self.to_local_path(rel_dir), exist_ok=True)
+                    except OSError:
+                        pass
 
             to_fetch: List[str] = []
             unchanged = 0
@@ -489,6 +497,7 @@ class RemoteGatewaySession:
                 "local_root": self.local_root,
                 "remote_path": self.spec.remote_path,
                 "total": len(remote_files),
+                "dirs_created": len(remote_dirs),
                 "synced": synced,
                 "unchanged": unchanged,
                 "truncated": bool(listing.get("truncated")),
@@ -602,11 +611,26 @@ class RemoteGatewaySession:
             res.get("stderr") or "",
         )
 
-    def format_php(self, src_text: str, timeout: float = 15.0, tool: Optional[str] = None) -> Optional[str]:
+    def format_php(
+        self,
+        src_text: str,
+        timeout: float = 15.0,
+        tool: Optional[str] = None,
+        file_path: str = "",
+        cwd: str = "",
+    ) -> Optional[str]:
         """Format PHP code using Pint or PHP-CS-Fixer on the remote host."""
+        rel_path = self.to_rel_path(file_path) if file_path else ""
+        rel_cwd = self.to_rel_path(cwd) if cwd else ""
         res = self.transport.call(
             "format_php",
-            {"content": src_text, "timeout": float(timeout), "tool": tool},
+            {
+                "content": src_text,
+                "timeout": float(timeout),
+                "tool": tool,
+                "path": rel_path,
+                "cwd": rel_cwd,
+            },
             timeout=max(float(timeout) + 5.0, 15.0),
         )
         if res.get("ok") and res.get("changed"):
