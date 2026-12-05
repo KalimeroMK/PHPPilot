@@ -54,20 +54,47 @@ def _resolve_runner(root, runner):
     return remote_bridge.get_runner_for_root(root, _default_run)
 
 
-def tool_path(root, name, exists=os.path.exists):
-    """The project's own binary, else the bare name to try on PATH."""
-    local = os.path.join(root, "vendor", "bin", name)
-    if exists(local):
-        return local
+def remote_has_tool(root, name):
+    """Return True when `root` belongs to an active Remote Gateway whose server has `name`."""
     try:
         from . import remote_bridge
         gw = remote_bridge.get_gateway_for_path(root)
         if gw and gw.is_connected():
             key = "has_" + name.replace("-", "_")
-            if (gw.server_info or {}).get(key):
-                return "./vendor/bin/" + name
+            return bool((gw.server_info or {}).get(key))
     except Exception:
         pass
+    return False
+
+
+def _map_remote_findings(root, items):
+    """Map remote server absolute paths in tool JSON output back to local mirror paths."""
+    if not items or not root:
+        return items
+    try:
+        from . import remote_bridge
+        gw = remote_bridge.get_gateway_for_path(root)
+        if not gw:
+            return items
+        remote_prefix = gw.spec.remote_path.rstrip("/")
+        for entry in items:
+            if not isinstance(entry, dict):
+                continue
+            fpath = entry.get("file") or ""
+            if fpath and (fpath == remote_prefix or fpath.startswith(remote_prefix + "/")):
+                entry["file"] = gw.to_local_path(fpath)
+    except Exception:
+        pass
+    return items
+
+
+def tool_path(root, name, exists=os.path.exists):
+    """The project's own binary, else the bare name to try on PATH."""
+    local = os.path.join(root, "vendor", "bin", name)
+    if exists(local):
+        return local
+    if remote_has_tool(root, name):
+        return "./vendor/bin/" + name
     return name
 
 
@@ -148,7 +175,7 @@ def pint(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
     code, out, err = runner(root, argv, timeout)
     if code == 127:
         return None, (err or "pint not found").strip()
-    found = parse_pint(out)
+    found = _map_remote_findings(root, parse_pint(out))
     # a failed run that printed no JSON must not read as "nothing to fix"
     if not found and code not in (0, 1):
         return None, (err or out or "pint failed").strip()
@@ -187,7 +214,7 @@ def phpstan(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None
     code, out, err = runner(root, argv, timeout)
     if code == 127:
         return None, (err or "phpstan not found").strip()
-    parsed = parse_phpstan(out)
+    parsed = _map_remote_findings(root, parse_phpstan(out))
     if not parsed and code not in (0, 1):
         return None, (err or out or "phpstan failed").strip()
     return parsed, ""
@@ -206,7 +233,7 @@ def php_cs_fixer(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner
     code, out, err = runner(root, argv, timeout)
     if code == 127:
         return None, (err or "php-cs-fixer not found").strip()
-    found = parse_pint(out)
+    found = _map_remote_findings(root, parse_pint(out))
     # php-cs-fixer exits 0 (clean) or 8 (needs fixing) in dry-run mode
     if not found and code not in (0, 8):
         return None, (err or out or "php-cs-fixer failed").strip()
@@ -243,7 +270,7 @@ def psalm(root, paths=None, command=None, timeout=DEFAULT_TIMEOUT, runner=None,
     code, out, err = runner(root, argv, timeout)
     if code == 127:
         return None, (err or "psalm not found").strip()
-    parsed = parse_psalm(out)
+    parsed = _map_remote_findings(root, parse_psalm(out))
     if not parsed and code not in (0, 1, 2):
         return None, (err or out or "psalm failed").strip()
     return parsed, ""
@@ -264,8 +291,11 @@ def check(root, paths=None, settings=None, runner=None, exists=os.path.exists):
         "errors": [],
     }
 
-    has_pint = has_config(root, ("pint.json", "pint.json.dist"), exists) or \
-        exists(os.path.join(root, "vendor", "bin", "pint"))
+    has_pint = (
+        has_config(root, ("pint.json", "pint.json.dist"), exists)
+        or exists(os.path.join(root, "vendor", "bin", "pint"))
+        or remote_has_tool(root, "pint")
+    )
     has_fixer = has_config(root, (".php-cs-fixer.php", ".php-cs-fixer.dist.php"), exists)
 
     if settings.get("php_pint", True) and has_pint:

@@ -200,7 +200,7 @@
 
     // Maximum number of project files to synchronize into the local mirror workspace
     // (~/.cache/phppilot-remote/<host>/<project>).
-    "remote_sync_max_files": 3000,
+    "remote_sync_max_files": 10000,
 
     // Optional path to a custom SSH private key (e.g. "~/.ssh/id_ed25519").
     // Leave empty to use your default SSH agent and ~/.ssh/config.

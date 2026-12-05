@@ -116,6 +116,56 @@ def terminal_color_scheme_for_ui(force_bg=None, force_fg=None, target_name="Clau
         return default_scheme
 
 
+def _is_resource_indexed(scheme_path):
+    if not scheme_path or scheme_path == _DEFAULT_TERMINAL_SCHEME:
+        return True
+    if not hasattr(sublime, "find_resources"):
+        return True
+    target_name = os.path.basename(scheme_path)
+    try:
+        matches = sublime.find_resources(target_name) or []
+    except Exception:
+        return True
+    return any(r == scheme_path or r == target_name or r.endswith("/" + target_name) for r in matches)
+
+
+def _apply_color_scheme_when_indexed(view, scheme_path, retries=10):
+    """Set `color_scheme` on `view` only after Sublime's resource indexer sees the file."""
+    if not view or (hasattr(view, "is_valid") and not view.is_valid()):
+        return False
+    settings = view.settings()
+    if _is_resource_indexed(scheme_path):
+        settings.set("color_scheme", scheme_path)
+        return True
+    settings.set("color_scheme", _DEFAULT_TERMINAL_SCHEME)
+    if retries > 0:
+        sublime.set_timeout(
+            lambda: _apply_color_scheme_when_indexed(view, scheme_path, retries - 1),
+            150,
+        )
+    return False
+
+
+def plugin_loaded():
+    """Pre-seed generated terminal color scheme files on startup so FSEvents indexes them early."""
+    pkg_root = os.path.dirname(os.path.abspath(__file__))
+    base_file = os.path.join(pkg_root, "ClaudeCode.hidden-color-scheme")
+    if os.path.isfile(base_file):
+        for target_name in (
+            "ClaudeTerminalAuto.hidden-color-scheme",
+            "ClaudeTerminalPanel.hidden-color-scheme",
+        ):
+            target_path = os.path.join(pkg_root, target_name)
+            if not os.path.isfile(target_path):
+                try:
+                    with open(base_file, "rb") as src, open(target_path, "wb") as dst:
+                        dst.write(src.read())
+                except OSError:
+                    pass
+    terminal_color_scheme_for_ui(target_name="ClaudeTerminalAuto.hidden-color-scheme")
+    terminal_color_scheme_for_ui(target_name="ClaudeTerminalPanel.hidden-color-scheme")
+
+
 def _get_terminal(view):
     from .terminal.terminal import Terminal
     return Terminal.from_id(view.id()) if view else None
@@ -136,7 +186,7 @@ def panel_view(window, create=False):
     for key, value in _VIEW_SETTINGS.items():
         settings.set(key, value)
     scheme = terminal_color_scheme_for_ui()
-    settings.set("color_scheme", scheme)
+    _apply_color_scheme_when_indexed(view, scheme)
     try:
         st = view.style() if hasattr(view, "style") else {}
         if isinstance(st, dict):
@@ -144,14 +194,12 @@ def panel_view(window, create=False):
             actual_fg = st.get("foreground")
             if _is_light_hex(actual_bg) and _is_light_hex(actual_fg):
                 dark_fg = (((sublime.ui_info() or {}).get("color_scheme") or {}).get("palette") or {}).get("background") or "#2d2a2e"
-                settings.set(
-                    "color_scheme",
-                    terminal_color_scheme_for_ui(
-                        force_bg=actual_bg,
-                        force_fg=dark_fg,
-                        target_name="ClaudeTerminalPanel.hidden-color-scheme",
-                    ),
+                panel_scheme = terminal_color_scheme_for_ui(
+                    force_bg=actual_bg,
+                    force_fg=dark_fg,
+                    target_name="ClaudeTerminalPanel.hidden-color-scheme",
                 )
+                _apply_color_scheme_when_indexed(view, panel_scheme)
     except Exception:
         pass
     return view

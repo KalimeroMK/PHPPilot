@@ -90,7 +90,7 @@ def connect_window_to_remote(
         session = remote_bridge.RemoteGatewaySession(spec, transport=transport)
         try:
             info = session.connect()
-            max_files = int((settings.get("remote_sync_max_files") if settings else 3000) or 3000)
+            max_files = int((settings.get("remote_sync_max_files") if settings else 10000) or 10000)
             sync_stats = session.sync_workspace(max_files=max_files)
             try:
                 remote_bridge.bind_gateway_to_window(session, window.id())

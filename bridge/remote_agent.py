@@ -34,6 +34,32 @@ DEFAULT_SKIP_DIRS = {
     "build",
 }
 
+SKIP_FILENAMES = {
+    ".DS_Store",
+    "Thumbs.db",
+    ".phppilot-remote.json",
+}
+
+PRIORITY_TOP_DIRS = (
+    "app",
+    "Modules",
+    "modules",
+    "src",
+    "routes",
+    "config",
+    "database",
+    "resources",
+    "templates",
+    "tests",
+    "bin",
+    "bootstrap",
+    "lang",
+    "translations",
+    "messages",
+)
+_PRIORITY_RANK = {name: idx for idx, name in enumerate(PRIORITY_TOP_DIRS)}
+_DEPRIORITIZED_TOP_DIRS = {"public", "assets", "static"}
+
 BINARY_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip",
     ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".woff", ".woff2",
@@ -189,12 +215,25 @@ class RemoteAgentServer:
 
         for dirpath, dirnames, filenames in os.walk(self.project_root):
             rel_dir = self._rel_path(dirpath)
-            dirnames[:] = sorted(
+            filtered_dirs = [
                 d for d in dirnames
                 if d not in skip_dirs
                 and not (rel_dir == "bootstrap" and d == "cache")
-            )
+            ]
+            if rel_dir in (".", ""):
+                dirnames[:] = sorted(
+                    filtered_dirs,
+                    key=lambda d: (
+                        0 if d in _PRIORITY_RANK else (2 if d in _DEPRIORITIZED_TOP_DIRS else 1),
+                        _PRIORITY_RANK.get(d, 0),
+                        d.lower(),
+                    ),
+                )
+            else:
+                dirnames[:] = sorted(filtered_dirs)
             for fname in sorted(filenames):
+                if fname in SKIP_FILENAMES:
+                    continue
                 ext = os.path.splitext(fname)[1].lower()
                 if not include_binary and ext in BINARY_EXTENSIONS:
                     continue

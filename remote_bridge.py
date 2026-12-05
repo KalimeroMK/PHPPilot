@@ -432,7 +432,7 @@ class RemoteGatewaySession:
         self.file_hashes[rel_path] = sha
         return local_target
 
-    def sync_workspace(self, max_files: int = 3000, batch_size: int = 50, timeout: float = 60.0) -> dict:
+    def sync_workspace(self, max_files: int = 10000, batch_size: int = 50, timeout: float = 60.0) -> dict:
         """Synchronize remote project files into `self.local_root`."""
         with self._sync_lock:
             os.makedirs(self.local_root, exist_ok=True)

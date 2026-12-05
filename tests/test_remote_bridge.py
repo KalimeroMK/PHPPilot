@@ -218,6 +218,113 @@ class RemoteAgentAndGatewayIntegrationTest(unittest.TestCase):
         self.assertEqual(loaded[0]["uri"], spec2.uri)
         self.assertEqual(loaded[1]["uri"], spec1.uri)
 
+    def test_list_files_skips_ds_store_and_prioritizes_source_dirs_ahead_of_public(self):
+        os.makedirs(os.path.join(self.remote_root, "public", "assets"), exist_ok=True)
+        os.makedirs(os.path.join(self.remote_root, "tests", "Feature"), exist_ok=True)
+        with open(os.path.join(self.remote_root, ".DS_Store"), "w", encoding="utf-8") as f:
+            f.write("junk")
+        with open(os.path.join(self.remote_root, "public", "assets", "app.js"), "w", encoding="utf-8") as f:
+            f.write("console.log(1);")
+        with open(os.path.join(self.remote_root, "tests", "Feature", "OrderTest.php"), "w", encoding="utf-8") as f:
+            f.write("<?php // test")
+
+        session = self._make_connected_session()
+        listed = session.list_remote_files(max_files=10000)
+        paths = [entry["path"] for entry in listed]
+        self.assertNotIn(".DS_Store", paths)
+        self.assertIn("routes/web.php", paths)
+        self.assertIn("tests/Feature/OrderTest.php", paths)
+        self.assertIn("public/assets/app.js", paths)
+        # Source dirs (app, routes, tests) must appear before deprioritized public/
+        self.assertLess(paths.index("routes/web.php"), paths.index("public/assets/app.js"))
+        self.assertLess(paths.index("tests/Feature/OrderTest.php"), paths.index("public/assets/app.js"))
+
+    def test_phpstan_and_formatter_map_remote_paths_and_detect_remote_tools(self):
+        session = self._make_connected_session()
+        session.server_info["has_pint"] = True
+        session.server_info["has_phpstan"] = True
+
+        # Remote Pint detected without pint.json or local vendor/bin/pint
+        tool_name, argv, _is_docker = php_formatter._detect_formatter_argv(
+            session.local_root,
+            "app/Models/User.php",
+            {"php_pint": True},
+        )
+        self.assertEqual(tool_name, "pint")
+        self.assertEqual(argv[0], "./vendor/bin/pint")
+
+        # Remote PHPStan absolute path mapped back to local mirror path
+        remote_web = self.remote_root.rstrip("/") + "/routes/web.php"
+        fake_json = json.dumps({
+            "files": {
+                remote_web: {
+                    "messages": [{"line": 12, "message": "Undefined variable $foo", "identifier": "variable.undefined"}]
+                }
+            }
+        })
+        findings, err = php_quality.phpstan(
+            session.local_root,
+            runner=lambda _r, _a, _t: (1, fake_json, ""),
+        )
+        self.assertEqual(err, "")
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0]["file"], os.path.join(session.local_root, "routes", "web.php"))
+        report = php_quality.format_report({"phpstan": findings}, root=session.local_root)
+        self.assertIn("routes/web.php:12", report)
+
+    def test_terminal_color_scheme_waits_for_sublime_find_resources_indexing(self):
+        import sublime
+        ct = load("commands_terminal")
+
+        class DummySettings:
+            def __init__(self):
+                self.data = {}
+            def set(self, k, v):
+                self.data[k] = v
+            def get(self, k, d=None):
+                return self.data.get(k, d)
+
+        class DummyView:
+            def __init__(self):
+                self._s = DummySettings()
+            def is_valid(self):
+                return True
+            def settings(self):
+                return self._s
+
+        orig_find = getattr(sublime, "find_resources", None)
+        orig_timeout = sublime.set_timeout
+        try:
+            calls = {"count": 0}
+            target_scheme = "Packages/PHPPilot/ClaudeTerminalAuto.hidden-color-scheme"
+
+            def fake_find_resources(name):
+                calls["count"] += 1
+                # Not indexed on first check, indexed on second check
+                if calls["count"] >= 2:
+                    return [target_scheme]
+                return []
+
+            scheduled = []
+            sublime.find_resources = fake_find_resources
+            sublime.set_timeout = lambda cb, _ms: scheduled.append(cb)
+
+            v = DummyView()
+            applied_immediately = ct._apply_color_scheme_when_indexed(v, target_scheme, retries=3)
+            self.assertFalse(applied_immediately)
+            self.assertEqual(v.settings().get("color_scheme"), ct._DEFAULT_TERMINAL_SCHEME)
+            self.assertEqual(len(scheduled), 1)
+
+            # Now run the scheduled retry after FSEvents indexes the file
+            scheduled[0]()
+            self.assertEqual(v.settings().get("color_scheme"), target_scheme)
+        finally:
+            sublime.set_timeout = orig_timeout
+            if orig_find is not None:
+                sublime.find_resources = orig_find
+            elif hasattr(sublime, "find_resources"):
+                delattr(sublime, "find_resources")
+
 
 if __name__ == "__main__":
     unittest.main()
