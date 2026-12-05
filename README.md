@@ -4,7 +4,11 @@
 
 A lightweight (~250 MB RAM) **PHP, Laravel, Symfony, and Yii2/Yii3 IDE**, **SSH Remote Development Gateway** (JetBrains Gateway / Zed style), and **multi-model AI assistant** for Sublime Text 4 — powered by [Kimi](https://kimi.ai/), [Google Gemini](https://deepmind.google/technologies/gemini/), [Claude Code](https://claude.ai/claude-code), [Ollama](https://ollama.com/), [OpenAI](https://openai.com/), [Codex CLI](https://github.com/openai/codex), [GitHub Copilot CLI](https://github.com/features/copilot/cli), [DeepSeek](https://api-docs.deepseek.com/), and `LSP-intelephense`.
 
-**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended with an SSH Remote Gateway, live framework autocomplete, `Cmd+Click` navigation, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, PSR-4 namespace auto-fix, Xdebug step debugging, and **1089 unit & integration tests**.
+**Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended with an SSH Remote Gateway, live framework autocomplete, `Cmd+Click` navigation, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, PSR-4 namespace auto-fix, Xdebug step debugging, and **1092 unit & integration tests**.
+
+<p align="center">
+  <img src="docs/assets/phppilot-hero.svg" alt="PHPPilot for Sublime Text 4 — PHP IDE, SSH Remote Gateway & Multi-Model AI Assistant" width="100%" />
+</p>
 
 ---
 
@@ -45,6 +49,10 @@ Then open Sublime Text 4:
 ---
 
 ## Remote Gateway & SSH Bridge (JetBrains Gateway / Zed Style)
+
+<p align="center">
+  <img src="docs/assets/remote-gateway-flow.svg" alt="PHPPilot Remote Gateway & Zero-Install SSH Bridge Architecture" width="100%" />
+</p>
 
 Work on remote Linux/macOS servers with Sublime Text's local UI speed and **zero manual installation** on the server:
 

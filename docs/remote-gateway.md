@@ -8,6 +8,10 @@
 
 ## How It Works
 
+<p align="center">
+  <img src="assets/remote-gateway-flow.svg" alt="PHPPilot Remote Gateway & Zero-Install SSH Bridge Architecture" width="100%" />
+</p>
+
 ```text
 [Local Machine: Sublime Text 4]            [Remote Server: Linux / macOS]
 ┌────────────────────────────────────┐     ┌────────────────────────────────────┐

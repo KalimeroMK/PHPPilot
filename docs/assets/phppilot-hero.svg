@@ -1,0 +1,282 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 780" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="winBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b303b"/>
+      <stop offset="100%" stop-color="#21252b"/>
+    </linearGradient>
+    <linearGradient id="statusGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+    <filter id="popupShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Backdrop -->
+  <rect width="1280" height="780" fill="url(#bgGrad)"/>
+
+  <!-- Sublime Text 4 Window Container -->
+  <g filter="url(#shadow)" transform="translate(30, 24)">
+    <rect width="1220" height="732" rx="12" fill="#1e222a" stroke="#3e4451" stroke-width="1.5"/>
+
+    <!-- Window Title Bar -->
+    <path d="M 0 12 Q 0 0 12 0 L 1208 0 Q 1220 0 1220 12 L 1220 40 L 0 40 Z" fill="url(#winBar)"/>
+    <circle cx="22" cy="20" r="6.5" fill="#ff5f56"/>
+    <circle cx="42" cy="20" r="6.5" fill="#ffbd2e"/>
+    <circle cx="62" cy="20" r="6.5" fill="#27c93f"/>
+    <text x="610" y="25" fill="#abb2bf" font-family="SF Pro Display, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+      OrderController.php — LaravelEcomm [ssh://root@192.168.10.50] — Sublime Text
+    </text>
+    <rect x="1030" y="9" width="174" height="22" rx="11" fill="#0f291e" stroke="#10b981" stroke-width="1"/>
+    <circle cx="1044" cy="20" r="4" fill="#10b981"/>
+    <text x="1055" y="24" fill="#6ee7b7" font-family="SF Mono, Menlo, Consolas, monospace" font-size="11" font-weight="600">
+      SSH Bridge Connected
+    </text>
+
+    <!-- Tab Bar (Editor Group 0 & AI Group 1) -->
+    <rect x="210" y="40" width="660" height="32" fill="#181a1f"/>
+    <!-- Active Tab -->
+    <rect x="210" y="40" width="185" height="32" fill="#232731"/>
+    <rect x="210" y="40" width="185" height="2.5" fill="#38bdf8"/>
+    <text x="226" y="60" fill="#e5e7eb" font-family="SF Pro Text, sans-serif" font-size="12" font-weight="600">OrderController.php</text>
+    <!-- Inactive Tabs -->
+    <rect x="396" y="40" width="130" height="32" fill="#1b1e24"/>
+    <text x="414" y="60" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="12">routes/web.php</text>
+    <rect x="527" y="40" width="145" height="32" fill="#1b1e24"/>
+    <text x="543" y="60" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="12">OrderTest.php</text>
+    <rect x="673" y="40" width="160" height="32" fill="#1b1e24"/>
+    <text x="688" y="60" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="12">PHP Scratchpad.php</text>
+
+    <!-- AI Chat Tab Bar (Right Split) -->
+    <rect x="870" y="40" width="350" height="32" fill="#181a1f"/>
+    <rect x="872" y="40" width="235" height="32" fill="#1e222a"/>
+    <rect x="872" y="40" width="235" height="2.5" fill="#a855f7"/>
+    <text x="886" y="60" fill="#f3e8ff" font-family="SF Pro Text, sans-serif" font-size="12" font-weight="600">◉ PHPPilot [kimi-for-coding]</text>
+
+    <!-- LEFT SIDEBAR -->
+    <rect x="0" y="40" width="210" height="664" fill="#181a1f"/>
+    <line x1="210" y1="40" x2="210" y2="704" stroke="#2c313c" stroke-width="1"/>
+    <text x="16" y="64" fill="#6b7280" font-family="SF Pro Text, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.5">REMOTE MIRROR</text>
+
+    <text x="16" y="88" fill="#38bdf8" font-family="SF Mono, Menlo, monospace" font-size="12" font-weight="700">▾ LaravelEcomm [root@10.50]</text>
+    <text x="28" y="110" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ app/</text>
+    <text x="40" y="130" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ Http/Controllers/</text>
+    <rect x="10" y="138" width="192" height="22" rx="4" fill="#2c313c"/>
+    <text x="52" y="153" fill="#ffffff" font-family="SF Mono, Menlo, monospace" font-size="12" font-weight="600">OrderController.php</text>
+    <text x="40" y="174" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ Models/</text>
+    <text x="52" y="194" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">Order.php</text>
+    <text x="52" y="214" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">User.php</text>
+    <text x="28" y="236" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ Modules/Billing/</text>
+    <text x="44" y="256" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">Routes/api.php</text>
+    <text x="28" y="278" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ config/</text>
+    <text x="44" y="298" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">services.php</text>
+    <text x="28" y="320" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ database/migrations/</text>
+    <text x="28" y="342" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ resources/views/</text>
+    <text x="28" y="364" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ routes/</text>
+    <text x="44" y="384" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">web.php</text>
+    <text x="28" y="406" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="12">▾ tests/Feature/</text>
+    <text x="44" y="426" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">OrderTest.php</text>
+    <text x="28" y="448" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">composer.json</text>
+    <text x="28" y="468" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">pint.json</text>
+    <text x="28" y="488" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="12">phpstan.neon</text>
+
+    <!-- Active Tunnel Info Box in Sidebar -->
+    <rect x="12" y="520" width="186" height="168" rx="6" fill="#13161b" stroke="#2c313c" stroke-width="1"/>
+    <text x="22" y="542" fill="#38bdf8" font-family="SF Pro Text, sans-serif" font-size="11" font-weight="700">REMOTE GATEWAY</text>
+    <text x="22" y="562" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="10.5">Host: 192.168.10.50:22</text>
+    <text x="22" y="580" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="10.5">Framework: Laravel 12</text>
+    <text x="22" y="598" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="10.5">PHP: 8.4.2 (Linux)</text>
+    <text x="22" y="616" fill="#34d399" font-family="SF Mono, Menlo, monospace" font-size="10.5">✓ Pint · PHPStan · Pest</text>
+    <text x="22" y="634" fill="#34d399" font-family="SF Mono, Menlo, monospace" font-size="10.5">✓ ripgrep · Artisan</text>
+    <text x="22" y="652" fill="#fbbf24" font-family="SF Mono, Menlo, monospace" font-size="10.5">⇄ Xdebug -R 9003</text>
+    <text x="22" y="670" fill="#a78bfa" font-family="SF Mono, Menlo, monospace" font-size="10.5">⚡ Save = Instant Push</text>
+
+    <!-- CENTER CODE EDITOR (Group 0) -->
+    <rect x="210" y="72" width="660" height="458" fill="#232731"/>
+
+    <!-- Line Numbers & Code -->
+    <g font-family="SF Mono, JetBrains Mono, Menlo, Consolas, monospace" font-size="12.5">
+      <text x="224" y="98" fill="#5c6370">1</text>
+      <text x="252" y="98" fill="#c678dd">&lt;?php</text>
+
+      <text x="224" y="120" fill="#5c6370">2</text>
+      <text x="252" y="120" fill="#c678dd">namespace</text>
+      <text x="327" y="120" fill="#e5c07b">App\Http\Controllers;</text>
+
+      <text x="224" y="142" fill="#5c6370">3</text>
+      <text x="252" y="142" fill="#c678dd">use</text>
+      <text x="282" y="142" fill="#e5c07b">App\Models\Order;</text>
+
+      <text x="224" y="164" fill="#5c6370">4</text>
+      <text x="252" y="164" fill="#c678dd">use</text>
+      <text x="282" y="164" fill="#e5c07b">App\Events\OrderPaid;</text>
+
+      <text x="224" y="186" fill="#5c6370">5</text>
+      <text x="252" y="186" fill="#c678dd">class</text>
+      <text x="297" y="186" fill="#e5c07b">OrderController</text>
+      <text x="417" y="186" fill="#c678dd">extends</text>
+      <text x="477" y="186" fill="#e5c07b">Controller</text>
+
+      <text x="224" y="208" fill="#5c6370">6</text>
+      <text x="252" y="208" fill="#abb2bf">{</text>
+
+      <!-- Xdebug Breakpoint Red Dot on Line 7 -->
+      <circle cx="216" cy="226" r="4.5" fill="#ef4444"/>
+      <text x="224" y="230" fill="#5c6370">7</text>
+      <text x="272" y="230" fill="#c678dd">public function</text>
+      <text x="392" y="230" fill="#61afef">store</text>
+      <text x="430" y="230" fill="#e5c07b">(Order</text>
+      <text x="482" y="230" fill="#e06c75">$order)</text>
+
+      <text x="224" y="252" fill="#5c6370">8</text>
+      <text x="272" y="252" fill="#abb2bf">{</text>
+
+      <!-- Cmd+I Inline Edit Highlight Box -->
+      <rect x="246" y="260" width="612" height="68" rx="5" fill="#143327" stroke="#10b981" stroke-width="1"/>
+      <text x="224" y="278" fill="#34d399">9</text>
+      <text x="292" y="278" fill="#e06c75">$order</text>
+      <text x="337" y="278" fill="#61afef">-&gt;markAsPaid();</text>
+      <text x="218" y="300" fill="#34d399">10</text>
+      <text x="292" y="300" fill="#e5c07b">OrderPaid</text>
+      <text x="360" y="300" fill="#61afef">::dispatch</text>
+      <text x="435" y="300" fill="#e06c75">($order);</text>
+
+      <!-- Inline Edit Phantom Bar -->
+      <rect x="556" y="303" width="142" height="20" rx="4" fill="#059669"/>
+      <text x="627" y="317" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">Accept (Cmd+Enter)</text>
+      <rect x="706" y="303" width="110" height="20" rx="4" fill="#374151"/>
+      <text x="761" y="317" fill="#f3f4f6" font-size="10.5" font-weight="600" text-anchor="middle">Reject (Esc)</text>
+      <text x="292" y="318" fill="#6ee7b7" font-size="10.5">PHPPilot Inline Edit (Cmd+I)</text>
+
+      <!-- Live REPL Phantom Output (Cmd+Shift+E) -->
+      <rect x="246" y="334" width="612" height="26" rx="4" fill="#1e1b4b" stroke="#6366f1" stroke-width="1"/>
+      <text x="258" y="351" fill="#a5b4fc" font-size="11" font-weight="600">Live App REPL (Cmd+Shift+E):</text>
+      <text x="456" y="351" fill="#34d399" font-size="11">{"id": 1042, "status": "paid", "total": "149.50"} (14ms)</text>
+
+      <!-- Line 11 with Live Framework Autocomplete -->
+      <text x="218" y="382" fill="#5c6370">11</text>
+      <text x="292" y="382" fill="#c678dd">return</text>
+      <text x="345" y="382" fill="#61afef">redirect()-&gt;route(</text>
+      <text x="480" y="382" fill="#98c379">'billing.'</text>
+      <text x="556" y="382" fill="#abb2bf">);</text>
+
+      <text x="218" y="404" fill="#5c6370">12</text>
+      <text x="272" y="404" fill="#abb2bf">}</text>
+      <text x="218" y="426" fill="#5c6370">13</text>
+      <text x="252" y="426" fill="#abb2bf">}</text>
+    </g>
+
+    <!-- Live Framework Autocomplete Popup -->
+    <g filter="url(#popupShadow)" transform="translate(485, 392)">
+      <rect width="368" height="92" rx="6" fill="#181a1f" stroke="#3b82f6" stroke-width="1.2"/>
+      <rect x="4" y="4" width="360" height="26" rx="4" fill="#1d4ed8"/>
+      <text x="12" y="21" fill="#ffffff" font-family="SF Mono, Menlo, monospace" font-size="11.5" font-weight="600">billing.checkout.store</text>
+      <text x="356" y="21" fill="#bfdbfe" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="end">POST /billing/pay · route</text>
+
+      <text x="12" y="49" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="11.5">billing.invoices.index</text>
+      <text x="356" y="49" fill="#6b7280" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="end">GET /billing/invoices · route</text>
+
+      <text x="12" y="75" fill="#d1d5db" font-family="SF Mono, Menlo, monospace" font-size="11.5">billing.webhook.stripe</text>
+      <text x="356" y="75" fill="#6b7280" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="end">POST /stripe/webhook · route</text>
+    </g>
+
+    <!-- BOTTOM INTEGRATED SSH PTY TERMINAL PANEL -->
+    <rect x="210" y="530" width="660" height="174" fill="#13161b"/>
+    <line x1="210" y1="530" x2="870" y2="530" stroke="#2c313c" stroke-width="1.5"/>
+    <rect x="210" y="530" width="660" height="24" fill="#181a1f"/>
+    <text x="224" y="546" fill="#38bdf8" font-family="SF Pro Text, sans-serif" font-size="11" font-weight="700">TERMINAL PANEL (SSH PTY — root@192.168.10.50:/srv/code/LaravelEcomm)</text>
+    <text x="855" y="546" fill="#6b7280" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="end">Cmd+Shift+Y (Run Test at Cursor)</text>
+
+    <g font-family="SF Mono, Menlo, Consolas, monospace" font-size="11.5">
+      <text x="224" y="572" fill="#34d399">root@linux-srv:/srv/code/LaravelEcomm$</text>
+      <text x="480" y="572" fill="#f3f4f6">./vendor/bin/pest tests/Feature/OrderTest.php --filter "it dispatches OrderPaid"</text>
+      <text x="224" y="596" fill="#10b981" font-weight="700">   PASS </text>
+      <text x="280" y="596" fill="#e5e7eb">Tests\Feature\OrderTest</text>
+      <text x="224" y="616" fill="#34d399">  ✓</text>
+      <text x="244" y="616" fill="#d1d5db">it marks order as paid and dispatches OrderPaid event</text>
+      <text x="640" y="616" fill="#6b7280">0.12s</text>
+      <text x="224" y="642" fill="#9ca3af">  Tests:    </text><text x="294" y="642" fill="#34d399" font-weight="700">1 passed</text><text x="356" y="642" fill="#9ca3af"> (3 assertions)</text>
+      <text x="224" y="660" fill="#9ca3af">  Duration: 0.19s</text>
+      <text x="224" y="684" fill="#34d399">root@linux-srv:/srv/code/LaravelEcomm$</text>
+      <rect x="480" y="672" width="8" height="15" fill="#38bdf8"/>
+    </g>
+
+    <!-- RIGHT SIDE AI ASSISTANT PANEL (Group 1) -->
+    <rect x="870" y="72" width="350" height="632" fill="#191c22"/>
+    <line x1="870" y1="40" x2="870" y2="704" stroke="#2c313c" stroke-width="1.5"/>
+
+    <!-- Context Chips -->
+    <rect x="884" y="84" width="322" height="54" rx="6" fill="#21252d" stroke="#374151" stroke-width="1"/>
+    <text x="896" y="102" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="10.5" font-weight="600">ATTACHED FRAMEWORK CONTEXT</text>
+    <rect x="896" y="110" width="92" height="20" rx="4" fill="#1e3a8a"/>
+    <text x="942" y="124" fill="#93c5fd" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="middle">@model Order</text>
+    <rect x="994" y="110" width="102" height="20" rx="4" fill="#312e81"/>
+    <text x="1045" y="124" fill="#c4b5fd" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="middle">@routes billing</text>
+    <rect x="1102" y="110" width="94" height="20" rx="4" fill="#064e3b"/>
+    <text x="1149" y="124" fill="#6ee7b7" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="middle">@quality clean</text>
+
+    <!-- User Query -->
+    <rect x="884" y="150" width="322" height="54" rx="6" fill="#282c34"/>
+    <text x="896" y="170" fill="#a855f7" font-family="SF Mono, Menlo, monospace" font-size="11.5" font-weight="700">◎ You ▶</text>
+    <text x="896" y="190" fill="#e5e7eb" font-family="SF Pro Text, sans-serif" font-size="11.5">Refactor store() to dispatch OrderPaid &amp; verify PHPStan.</text>
+
+    <!-- AI Tool Calls -->
+    <g font-family="SF Mono, Menlo, monospace" font-size="11">
+      <rect x="884" y="216" width="322" height="122" rx="6" fill="#14171c" stroke="#2c313c" stroke-width="1"/>
+      <text x="896" y="236" fill="#34d399">● @model Order</text>
+      <text x="1010" y="236" fill="#6b7280">table: orders (14 cols, 3 rels)</text>
+      <text x="896" y="256" fill="#34d399">● mcp__sublime__lsp</text>
+      <text x="1035" y="256" fill="#6b7280">references(OrderController:23)</text>
+      <text x="896" y="276" fill="#34d399">● Edit</text>
+      <text x="945" y="276" fill="#60a5fa">app/Http/Controllers/OrderController.php:9</text>
+      <text x="1165" y="276" fill="#f59e0b">[Undo]</text>
+      <text x="896" y="296" fill="#34d399">● Remote Pint</text>
+      <text x="1010" y="296" fill="#6b7280">formatted (PSR-12 preset)</text>
+      <text x="896" y="316" fill="#34d399">● Remote PHPStan</text>
+      <text x="1010" y="316" fill="#34d399">0 errors (Level 8, 512M)</text>
+    </g>
+
+    <!-- AI Response Summary -->
+    <text x="888" y="362" fill="#e5e7eb" font-family="SF Pro Text, sans-serif" font-size="12" font-weight="600">Updated OrderController::store():</text>
+    <text x="888" y="384" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="11.5">1. Marks the order paid via</text>
+    <text x="1044" y="384" fill="#93c5fd" font-family="SF Mono, Menlo, monospace" font-size="11">$order-&gt;markAsPaid()</text>
+    <text x="888" y="404" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="11.5">2. Dispatches</text>
+    <text x="966" y="404" fill="#c4b5fd" font-family="SF Mono, Menlo, monospace" font-size="11">OrderPaid::dispatch($order)</text>
+    <text x="888" y="424" fill="#9ca3af" font-family="SF Pro Text, sans-serif" font-size="11.5">3. Redirects to</text>
+    <text x="974" y="424" fill="#6ee7b7" font-family="SF Mono, Menlo, monospace" font-size="11">routes/web.php:42</text>
+    <text x="1088" y="424" fill="#60a5fa" font-family="SF Pro Text, sans-serif" font-size="10.5">(Cmd+Click)</text>
+
+    <!-- Diff Preview Card in AI Panel -->
+    <rect x="884" y="440" width="322" height="82" rx="6" fill="#14171c" stroke="#2c313c" stroke-width="1"/>
+    <text x="896" y="458" fill="#9ca3af" font-family="SF Mono, Menlo, monospace" font-size="10.5">@@ OrderController.php:7,6 @@</text>
+    <text x="896" y="476" fill="#f87171" font-family="SF Mono, Menlo, monospace" font-size="11">- $order-&gt;update(['paid' =&gt; true]);</text>
+    <text x="896" y="494" fill="#34d399" font-family="SF Mono, Menlo, monospace" font-size="11">+ $order-&gt;markAsPaid();</text>
+    <text x="896" y="512" fill="#34d399" font-family="SF Mono, Menlo, monospace" font-size="11">+ OrderPaid::dispatch($order);</text>
+
+    <text x="1045" y="544" fill="#6b7280" font-family="SF Mono, Menlo, monospace" font-size="10.5" text-anchor="middle">── 2.4s · ctx:32k (35%) · $0.004 ──</text>
+
+    <!-- Inline Input Box (`◎`) -->
+    <rect x="884" y="562" width="322" height="126" rx="8" fill="#21252d" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="896" y="584" fill="#c084fc" font-family="SF Mono, Menlo, monospace" font-size="11.5" font-weight="700">◎ Prompt (/claude /kimi /gemini /ollama @context)</text>
+    <text x="896" y="608" fill="#f3f4f6" font-family="SF Mono, Menlo, monospace" font-size="11.5">@branch review all changed files and</text>
+    <text x="896" y="626" fill="#f3f4f6" font-family="SF Mono, Menlo, monospace" font-size="11.5">generate Pest feature tests ▶</text>
+    <text x="896" y="674" fill="#6b7280" font-family="SF Pro Text, sans-serif" font-size="10.5">Enter: send · Shift+Enter: newline · @: context menu</text>
+
+    <!-- SUBLIME STATUS BAR (Bottom) -->
+    <path d="M 0 704 L 1220 704 L 1220 720 Q 1220 732 1208 732 L 12 732 Q 0 732 0 720 Z" fill="url(#statusGrad)"/>
+    <text x="16" y="722" fill="#ffffff" font-family="SF Mono, Menlo, Consolas, monospace" font-size="11" font-weight="600">
+      🌐 Remote: root@192.168.10.50 (/srv/code/LaravelEcomm) [Laravel PHP 8.4]   |   LSP-intelephense ✓   |   Xdebug :9003   |   kimi-for-coding · ctx:32k 🟢 ████░░░░░░ 35%
+    </text>
+    <text x="1204" y="722" fill="#e0f2fe" font-family="SF Mono, Menlo, monospace" font-size="11" text-anchor="end">
+      Line 11, Column 38 · PHP
+    </text>
+  </g>
+</svg>
