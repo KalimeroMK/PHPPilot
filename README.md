@@ -7,7 +7,7 @@ A lightweight (~250 MB RAM) **PHP, Laravel, Symfony, and Yii2/Yii3 IDE**, **SSH 
 **Built on top of [tommo/sublime-claude](https://github.com/tommo/sublime-claude) (MIT License)** — extended with an SSH Remote Gateway, live framework autocomplete, `Cmd+Click` navigation, PhpStorm-style `Alt+Enter` smart actions, `Cmd+I` inline edits, single-method test runner, live Tinker/Kernel/Yii REPL, PSR-4 namespace auto-fix, Xdebug step debugging, and **1092 unit & integration tests**.
 
 <p align="center">
-  <img src="docs/assets/phppilot-hero.svg" alt="PHPPilot for Sublime Text 4 — PHP IDE, SSH Remote Gateway & Multi-Model AI Assistant" width="100%" />
+  <img src="docs/assets/phppilot-demo.gif" alt="PHPPilot for Sublime Text 4 — Animated Demo (Remote Gateway, Live Autocomplete, Cmd+I Inline Edit, Live App REPL & Remote Test Runner)" width="100%" />
 </p>
 
 ---
