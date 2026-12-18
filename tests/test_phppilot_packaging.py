@@ -30,6 +30,39 @@ class PhpPilotPackagingTest(unittest.TestCase):
                 "{} still hardcodes ${{packages}}/ClaudeCode/".format(rel),
             )
 
+    def test_restored_views_are_repointed_from_legacy_package_folder(self):
+        from unittest import mock
+
+        class _Settings(dict):
+            def set(self, key, value):
+                self[key] = value
+
+        class _View:
+            def __init__(self, values):
+                self._s = _Settings(values)
+
+            def settings(self):
+                return self._s
+
+        class _Window:
+            def __init__(self, views):
+                self._views = views
+
+            def views(self):
+                return self._views
+
+        legacy = _View({
+            "syntax": "Packages/ClaudeCode/ClaudeOutput.sublime-syntax",
+            "color_scheme": "Packages/ClaudeCode/ClaudeCode.hidden-color-scheme",
+        })
+        other = _View({"syntax": "Packages/PHP/PHP.sublime-syntax"})
+        core = load("core")
+        with mock.patch.object(core.sublime, "windows", lambda: [_Window([legacy, other])], create=True):
+            core._repoint_legacy_package_paths()
+        self.assertEqual(legacy.settings()["syntax"], "Packages/{}/ClaudeOutput.sublime-syntax".format(PKG))
+        self.assertEqual(legacy.settings()["color_scheme"], "Packages/{}/ClaudeCode.hidden-color-scheme".format(PKG))
+        self.assertEqual(other.settings()["syntax"], "Packages/PHP/PHP.sublime-syntax")
+
     def test_package_control_unpack_marker_and_messages_exist(self):
         self.assertTrue(
             os.path.isfile(os.path.join(ROOT, ".no-sublime-package")),

@@ -38,11 +38,32 @@ def _disable_inactive_sheet_dimming_unless_user_set() -> None:
         pass
 
 
+def _repoint_legacy_package_paths() -> None:
+    """Restored views can still reference the old Packages/ClaudeCode folder."""
+    from .constants import PACKAGE_NAME
+    old = "Packages/ClaudeCode/"
+    new = "Packages/{}/".format(PACKAGE_NAME)
+    if old == new:
+        return
+    for window in sublime.windows():
+        for view in window.views():
+            vs = view.settings()
+            for key in ("syntax", "color_scheme"):
+                value = vs.get(key)
+                if isinstance(value, str) and value.startswith(old):
+                    vs.set(key, new + value[len(old):])
+
+
 def plugin_loaded() -> None:
     """Called when plugin is loaded. Start MCP server and notalone client."""
     # Initialize session registry on sublime module (singleton)
     if not hasattr(sublime, '_claude_sessions'):
         sublime._claude_sessions = {}
+
+    try:
+        _repoint_legacy_package_paths()
+    except Exception:
+        pass
 
     _disable_inactive_sheet_dimming_unless_user_set()
     try:
